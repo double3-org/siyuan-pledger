@@ -1,83 +1,39 @@
 <!-- 记账页左侧展示组件，用于PC端左侧记账展示 -->
 <template>
   <div class="pl-bookkeeping-latest-main">
-    <!-- 顶部工具栏 -->
-    <div class="pl-bookkeeping-latest-top">
-      <!-- 功能切换 -->
-      <div class="pl-tabs">
-        <label>
-          <input type="radio" name="pl-type" :checked="activePage === 'bookkeeping'"
-            @change="changePage('bookkeeping')" />
-          <svg>
-            <use xlink:href="#iconD3List"></use>
-          </svg>
-          记账
-        </label>
+    <PCTotalCard label="今日支出" :value="recentAmountText" :date="currentDateText" @refresh="refreshBookkeepingRecords" />
 
-        <label>
-          <input type="radio" name="pl-type" :checked="activePage === 'asset'" @change="changePage('asset')" />
-          <svg>
-            <use xlink:href="#iconD3DB"></use>
-          </svg>
-          资产
-        </label>
-      </div>
-
-      <!-- 添加按钮, 靠右 -->
-      <button class="pl-button" style="margin-left: auto;" @click="addBookkeepingItem">
-        <svg>
-          <use xlink:href="#iconAdd"></use>
-        </svg>
-        新建
-      </button>
-    </div>
-
-    <!-- 记账总览 -->
-    <div class="pl-card">
-      <div class="pl-card-title">今日支出</div>
-      <div class="pl-card-content">
-        {{ recentAmountText }}
-      </div>
-      <div class="pl-card-footer">
-        <svg>
-          <use xlink:href="#iconD3TimeIcon"></use>
-        </svg>
-        {{ recentDateText }}
-      </div>
+    <div class="pl-bookkeeping-section">
+      <h2>最近记录</h2>
+      <span>按日期</span>
     </div>
 
     <!-- 记账列表 -->
     <div class="pl-bookkeeping-bill-list">
-      <div v-if="visibleBillGroups.length === 0" class="pl-empty">
-        <svg>
-          <use xlink:href="#iconD3Empty"></use>
-        </svg>
-      </div>
+      <p v-if="visibleBillGroups.length === 0" class="pl-pc-empty">暂无记账记录</p>
       <template v-else>
-        <template v-for="group in visibleBillGroups" :key="group.date">
+        <section v-for="group in visibleBillGroups" :key="group.date" class="pl-bookkeeping-date-card">
           <div class="pl-bookkeeping-date">{{ group.dateLabel }}</div>
 
-          <button v-for="item in group.records" :key="item.id" class="pl-bookkeeping-record" @click="editBookkeepingItem(item)">
+          <button v-for="item in group.records" :key="item.id" type="button" class="pl-bookkeeping-record"
+            :title="[item.parentName, item.childName, item.remark].filter(Boolean).join(' · ')" @click="editBookkeepingItem(item)">
             <div class="pl-bookkeeping-icon">
               <IconDisplay :icon="item.icon" fallback="•" />
             </div>
             <div class="pl-bookkeeping-record-body">
-              <div class="pl-bookkeeping-record-main">
-                <div class="pl-bookkeeping-record-title">{{ item.parentName }}</div>
-                <div class="pl-bookkeeping-record-desc">
-                  {{ item.childName }}<template v-if="item.remark"> · {{ item.remark }}</template>
-                </div>
-                <div class="pl-bookkeeping-record-time">{{ item.displayTime }}</div>
-              </div>
-              <div class="pl-bookkeeping-record-amount" :class="{ income: item.type === 'income' }">
-                {{ item.type === 'expense' ? '-' : '+' }}{{ item.amount.toFixed(2) }}
+              <div class="pl-bookkeeping-record-title">{{ item.parentName }} · {{ item.childName }}</div>
+              <div v-if="item.displayTime || item.remark" class="pl-bookkeeping-record-desc">
+                {{ [item.displayTime, item.remark].filter(Boolean).join(" · ") }}
               </div>
             </div>
+            <div class="pl-bookkeeping-record-amount" :class="{ income: item.type === 'income' }">
+              {{ item.type === 'expense' ? '−' : '+' }}{{ formatAmount.format(item.amount) }}
+            </div>
           </button>
-        </template>
+        </section>
 
-        <button v-if="hasMoreBills" class="pl-bookkeeping-more" @click="showMoreBills">
-          查看更多
+        <button v-if="hasMoreBills" type="button" class="pl-bookkeeping-more" @click="showMoreBills">
+          查看更多记录
         </button>
         <div v-else class="pl-bookkeeping-end">
           到底了，没有更多了
@@ -92,6 +48,7 @@ import { computed, onMounted, ref } from 'vue';
 import { showMessage } from 'siyuan';
 import BookkeepingEdit from './BookkeepingEdit.vue';
 import IconDisplay from "@/components/custom/IconDisplay.vue";
+import PCTotalCard from "./PCTotalCard.vue";
 import { alert } from "../utils/dialog-utils"
 import { getRequiredSettingMessage } from "@/utils/pl-utils";
 import {
@@ -104,13 +61,12 @@ import {
 } from '@/services/bookkeepingService';
 
 const emit = defineEmits<{
-  (e: "changePage", value: "asset" | "bookkeeping"): void
   (e: "records-changed", records: TimelineRecord[]): void
 }>();
 
 const props = defineProps<{
+  openBlock?: (id: string) => void,
   settingConfData: SettingConfig, // 配置数据
-  activePage: "asset" | "bookkeeping" // 当前页面
 }>();
 
 type TimelineRecord = BookkeepingRecord & {
@@ -126,11 +82,10 @@ const billPageSize = 5;
 const visibleDayCount = ref(billPageSize);
 const billRecords = ref<TimelineRecord[]>([]);
 const currentDateText = ref("");
+const formatAmount = new Intl.NumberFormat("zh-CN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+let refreshing = false;
 
-onMounted(async () => {
-  currentDateText.value = (await getCurrentDateTime()).date;
-  await initBookkeepingRecords();
-});
+onMounted(refreshBookkeepingRecords);
 
 const billGroups = computed(() => {
   const groupMap = new Map<string, TimelineRecord[]>();
@@ -147,14 +102,12 @@ const billGroups = computed(() => {
 
 const visibleBillGroups = computed(() => billGroups.value.slice(0, visibleDayCount.value));
 const hasMoreBills = computed(() => visibleDayCount.value < billGroups.value.length);
-const todayDateText = computed(() => currentDateText.value);
 const recentAmountText = computed(() => {
-  const total = billRecords.value.filter(record => record.date === todayDateText.value && record.type === "expense").reduce((sum, record) => {
+  const total = billRecords.value.filter(record => record.date === currentDateText.value && record.type === "expense").reduce((sum, record) => {
     return sum + record.amount;
   }, 0);
-  return Math.abs(total).toFixed(2);
+  return formatAmount.format(Math.abs(total));
 });
-const recentDateText = computed(() => todayDateText.value);
 const bookkeepingIconMap = computed(() => {
   const iconMap = new Map<string, string>();
   try {
@@ -170,9 +123,16 @@ const bookkeepingIconMap = computed(() => {
   return iconMap;
 });
 
-// 切换资产/记账页面
-const changePage = (page: "asset" | "bookkeeping") => {
-  emit("changePage", page);
+// 刷新日期和记录，避免重复点击发出并行请求。
+async function refreshBookkeepingRecords() {
+  if (refreshing) return;
+  refreshing = true;
+  try {
+    currentDateText.value = (await getCurrentDateTime()).date;
+    await initBookkeepingRecords();
+  } finally {
+    refreshing = false;
+  }
 }
 
 // 新增记账记录
@@ -183,7 +143,9 @@ const addBookkeepingItem = () => {
     return;
   }
   const bookkeepingEditDialog = alert(BookkeepingEdit, {
-    title: "新增记账记录",
+    title: "记一笔",
+    width: "min(520px, 92vw)",
+    height: "auto",
     props: {
       confData: props.settingConfData,
       onUpdate: async (record: BookkeepingRecord) => {
@@ -206,30 +168,26 @@ const addBookkeepingItem = () => {
   });
 }
 
+defineExpose({ addBookkeepingItem, updateBookkeepingRecord, deleteBookkeepingRecord });
+
 // 编辑已有记录时更新原块，不新增一条记录
 const editBookkeepingItem = (item: TimelineRecord) => {
   const bookkeepingEditDialog = alert(BookkeepingEdit, {
-    title: "编辑记账记录",
+    title: "编辑记录",
+    width: "min(520px, 92vw)",
+    height: "auto",
     props: {
       confData: props.settingConfData,
       initialRecord: item,
+      openBlock: props.openBlock && ((id: string) => {
+        bookkeepingEditDialog?.destroy();
+        props.openBlock?.(id);
+      }),
       onUpdate: async (record: BookkeepingRecord) => {
-        const savedRecord = await saveBookkeepingRecordService({
-          ...item,
-          ...record,
-        }, props.settingConfData, item);
-        if (savedRecord) {
-          upsertBillRecord(toTimelineRecord(savedRecord));
-          emitRecordsChanged();
-          bookkeepingEditDialog?.destroy();
-        }
+        if (await updateBookkeepingRecord(item.id, record)) bookkeepingEditDialog?.destroy();
       },
       onDeleteRecord: async () => {
-        if (!window.confirm("确定删除这条记账记录吗？")) return;
-        const isDeleted = await deleteBookkeepingRecord(item);
-        if (isDeleted) {
-          bookkeepingEditDialog?.destroy();
-        }
+        if (await deleteBookkeepingRecord(item.id)) bookkeepingEditDialog?.destroy();
       },
     }
   });
@@ -266,10 +224,10 @@ function toTimelineRecord(
   };
 }
 
-function upsertBillRecord(record: TimelineRecord): void {
+function upsertBillRecord(record: TimelineRecord, previousId = record.id): void {
   billRecords.value = [
     record,
-    ...billRecords.value.filter(item => item.id !== record.id),
+    ...billRecords.value.filter(item => item.id !== previousId && item.id !== record.id),
   ].sort(sortBillRecord);
 }
 
@@ -277,11 +235,30 @@ function emitRecordsChanged(): void {
   emit("records-changed", billRecords.value);
 }
 
-async function deleteBookkeepingRecord(record: TimelineRecord): Promise<boolean> {
-  if (!record.blockId) {
+async function updateBookkeepingRecord(id: string, record: BookkeepingRecord): Promise<boolean> {
+  const previous = billRecords.value.find(item => item.id === id);
+  if (!previous?.blockId) {
+    showMessage("未找到记账记录块，无法修改", 2000, "error");
+    return false;
+  }
+
+  const savedRecord = await saveBookkeepingRecordService({ ...previous, ...record }, props.settingConfData, previous);
+  if (!savedRecord) return false;
+
+  // 修改日期可能移动到另一份文档，保存成功后用新块替换原记录。
+  upsertBillRecord(toTimelineRecord(savedRecord), previous.id);
+  emitRecordsChanged();
+  return true;
+}
+
+async function deleteBookkeepingRecord(id: string): Promise<boolean> {
+  const record = billRecords.value.find(item => item.id === id);
+  if (!record?.blockId) {
     showMessage("未找到记账记录块，无法删除", 2000, "error");
     return false;
   }
+
+  if (!window.confirm("确定删除这条记账记录吗？")) return false;
 
   const isDeleted = await deleteBookkeepingRecordService(record.blockId);
   if (!isDeleted) {
@@ -289,7 +266,7 @@ async function deleteBookkeepingRecord(record: TimelineRecord): Promise<boolean>
     return false;
   }
 
-  billRecords.value = billRecords.value.filter(item => item.id !== record.id);
+  billRecords.value = billRecords.value.filter(item => item.id !== id);
   emitRecordsChanged();
   showMessage("记账删除成功", 2000, "info");
   return true;
@@ -313,7 +290,7 @@ function formatDateLabel(date: string): string {
   const today = new Date(`${currentDateText.value}T00:00:00`);
   const yesterday = new Date(today);
   yesterday.setDate(today.getDate() - 1);
-  const monthDay = date.slice(5);
+  const monthDay = `${dateObj.getMonth() + 1}月${dateObj.getDate()}日`;
 
   if (isSameDate(dateObj, today)) return `今天 · ${monthDay}`;
   if (isSameDate(dateObj, yesterday)) return `昨天 · ${monthDay}`;
@@ -336,90 +313,77 @@ function getCategoryIcon(parentName: string): string {
 </script>
 
 <style scoped lang="css">
-.pl-bookkeeping-latest-main {
-  display: grid;
-  gap: 0.75rem;
-}
-
-.pl-bookkeeping-latest-top {
+.pl-bookkeeping-section {
   display: flex;
   align-items: center;
+  justify-content: space-between;
+  margin: 18px 0 16px;
 }
 
-.pl-card-footer {
-  font-size: 0.75rem;
-  color: var(--pl-color-text-secondary);
+.pl-bookkeeping-section h2 {
+  margin: 0;
+  font-size: 16px;
+  line-height: 24px;
 }
 
-.pl-card-footer svg {
-  height: 0.75rem;
-  width: 0.75rem;
-}
-
-.pl-card-content {
-  text-align: right;
-  font-size: 1.6rem;
-  line-height: 1.5rem;
-  font-weight: bold;
+.pl-bookkeeping-section > span {
+  padding: 2px 10px;
+  color: white;
+  background: var(--pl-pc-accent);
+  border-radius: 999px;
+  font-size: 12px;
+  line-height: 20px;
 }
 
 .pl-bookkeeping-bill-list {
-  position: relative;
-  overflow-y: auto;
-  overflow-x: hidden;
-  max-height: 624px;
-  padding: 0 0 0.75rem;
+  display: grid;
+  gap: 10px;
 }
 
-.pl-empty {
-  min-height: 10rem;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: var(--pl-color-empty);
-}
-
-.pl-empty svg {
-  width: 4rem;
-  height: 4rem;
-  fill: currentColor;
+.pl-bookkeeping-date-card {
+  min-width: 0;
+  padding: 12px;
+  background: var(--pl-pc-soft);
+  border-radius: 12px;
 }
 
 .pl-bookkeeping-date {
-  margin: 0 0 0.35rem 0.5rem;
-  color: var(--pl-color-text);
-  font-size: 1rem;
-  font-weight: 600;
+  color: var(--pl-pc-muted);
+  font-size: 12px;
 }
 
 .pl-bookkeeping-record {
   width: 100%;
   display: grid;
-  grid-template-columns: 2.25rem minmax(0, 1fr);
-  gap: 0.75rem;
+  grid-template-columns: 38px minmax(0, 1fr) auto;
+  gap: 12px;
   align-items: center;
-  margin-bottom: 0.35rem;
-  padding: 0.5rem 0.75rem;
-  text-align: left;
-  background-color: transparent;
+  padding: 16px 0;
+  color: var(--pl-pc-ink);
+  background: transparent;
   border: 0;
-  border-radius: 10px;
+  border-bottom: 1px solid var(--pl-pc-line);
+  font: inherit;
+  text-align: left;
   cursor: pointer;
 }
 
-.pl-bookkeeping-record:hover {
-  background-color: var(--pl-color-surface-light);
+.pl-bookkeeping-record:last-child {
+  padding-bottom: 0;
+  border-bottom: 0;
+}
+
+.pl-bookkeeping-record:hover .pl-bookkeeping-record-title {
+  text-decoration: underline;
 }
 
 .pl-bookkeeping-icon {
-  width: 2.25rem;
-  height: 2.25rem;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  background-color: var(--pl-color-surface);
-  border-radius: 999px;
-  font-size: 1rem;
+  width: 38px;
+  height: 38px;
+  display: grid;
+  place-items: center;
+  background: color-mix(in srgb, #edf1f7 86%, var(--pl-pc-soft));
+  border-radius: 11px;
 }
 
 .pl-bookkeeping-icon :deep(svg),
@@ -428,68 +392,52 @@ function getCategoryIcon(parentName: string): string {
   height: 1rem;
 }
 
-.pl-bookkeeping-record-body {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: 0.5rem;
-  align-items: center;
-}
-
-.pl-bookkeeping-record-main {
-  min-width: 0;
+.pl-bookkeeping-record-body > div {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .pl-bookkeeping-record-title {
-  color: var(--pl-color-text);
-  font-size: 0.8rem;
-  font-weight: 600;
+  font-size: 14px;
+  font-weight: 700;
 }
 
 .pl-bookkeeping-record-desc {
-  color: var(--pl-color-text-secondary);
-  font-size: 0.75rem;
-  line-height: 1.5;
-}
-
-.pl-bookkeeping-record-time {
-  color: var(--pl-color-text-secondary);
-  font-size: 0.75rem;
-  line-height: 1.5;
+  margin-top: 5px;
+  color: var(--pl-pc-muted);
+  font-size: 12px;
 }
 
 .pl-bookkeeping-record-amount {
-  color: var(--pl-color-error);
-  font-size: 1.1rem;
-  font-weight: 600;
+  color: var(--pl-pc-expense);
+  font-size: 14px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
   text-align: right;
   white-space: nowrap;
 }
 
 .pl-bookkeeping-record-amount.income {
-  color: var(--pl-color-success);
+  color: var(--pl-pc-income);
+}
+
+.pl-bookkeeping-more,
+.pl-bookkeeping-end {
+  padding: 12px 0;
+  color: var(--pl-pc-muted);
+  font: inherit;
+  text-align: center;
 }
 
 .pl-bookkeeping-more {
-  width: calc(100% - 1rem);
-  margin: 0.75rem 0.5rem 0;
-  color: var(--pl-color-text);
-  background-color: var(--pl-color-surface);
-  border: 1px solid var(--pl-color-border);
-  border-radius: 0.5rem;
+  color: var(--pl-pc-accent);
+  background: transparent;
+  border: 0;
   cursor: pointer;
-  font-weight: bold;
-  padding: 0.5rem 0.75rem;
 }
 
 .pl-bookkeeping-more:hover {
-  background-color: var(--pl-color-surface-light);
-  border-color: var(--pl-color-border);
-}
-
-.pl-bookkeeping-end {
-  margin: 0.75rem 0 0;
-  text-align: center;
-  color: var(--pl-color-text-secondary);
-  font-size: 0.875rem;
+  text-decoration: underline;
 }
 </style>

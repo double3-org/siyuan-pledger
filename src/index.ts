@@ -6,6 +6,7 @@ import {
   Dialog,
   getFrontend,
   openTab,
+  openMobileFileById,
   showMessage,
 } from "siyuan";
 import { createApp, ref } from "vue";
@@ -62,6 +63,7 @@ export default class PersonalLedgerPlug extends Plugin {
         plugin.unmountMobileDockView();
         plugin.mobileDockView = createApp(MobileView, {
           settingConfData: settingConfData.value,
+          openBlock: (id: string) => openMobileFileById(plugin.app, id),
         });
         plugin.mobileDockView.mount(element);
       },
@@ -166,11 +168,15 @@ export default class PersonalLedgerPlug extends Plugin {
   openTab(): void {
     if (this.isMobile) {
       // 移动端弹窗打开
-      alert(MobileView, {
+      const mobileDialog = alert(MobileView, {
         title: "pLedger",
         isMobile: true,
         props: {
           settingConfData: settingConfData.value,
+          openBlock: (id: string) => {
+            mobileDialog?.destroy();
+            openMobileFileById(this.app, id);
+          },
         },
       });
     } else {

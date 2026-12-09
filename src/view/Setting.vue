@@ -1,14 +1,14 @@
 <template>
   <div class="pl-setting-main">
     <div class="pl-setting-body">
-      <nav class="pl-setting-sidebar">
-        <button :class="{ active: activeSettingSection === 'asset' }" @click="activeSettingSection = 'asset'">
+      <nav class="pl-setting-sidebar" aria-label="设置分类">
+        <button type="button" :aria-current="activeSettingSection === 'asset' ? 'page' : undefined" @click="activeSettingSection = 'asset'">
           资产配置
         </button>
-        <button :class="{ active: activeSettingSection === 'bookkeeping' }" @click="activeSettingSection = 'bookkeeping'">
+        <button type="button" :aria-current="activeSettingSection === 'bookkeeping' ? 'page' : undefined" @click="activeSettingSection = 'bookkeeping'">
           记账配置
         </button>
-        <button :class="{ active: activeSettingSection === 'icon' }" @click="activeSettingSection = 'icon'">
+        <button type="button" :aria-current="activeSettingSection === 'icon' ? 'page' : undefined" @click="activeSettingSection = 'icon'">
           图标配置
         </button>
       </nav>
@@ -19,7 +19,7 @@
             数据存放位置
             <p>请复制文档id到此处, 请不要频繁调整该配置</p>
           </label>
-          <input type="text" v-model="localSetting.documentId" placeholder="文档id" class="pl-form-input" />
+          <input type="text" v-model="localSetting.documentId" aria-label="资产数据存放位置" placeholder="文档 ID" class="pl-form-input" />
         </div>
 
         <div class="pl-setting-row">
@@ -27,7 +27,7 @@
             目标金额
             <p>请填写目标金额，默认100W</p>
           </label>
-          <input type="text" v-model="localSetting.planNum" placeholder="目标金额" class="pl-form-input" />
+          <input type="text" inputmode="decimal" v-model="localSetting.planNum" aria-label="目标金额" placeholder="目标金额" class="pl-form-input" />
         </div>
 
         <div class="pl-setting-row pl-setting-row-top">
@@ -37,14 +37,14 @@
             <pre class="overflow-x-auto">
 <code>[{
   "name": "支付宝",
-  "icon": "iconAlipayIcon", // or "💵"
+  "icon": "iconAlipayIcon",
   "children": [
     { "name": "余额宝" },
     { "name": "定期" }
   ]
 }]</code></pre>
           </label>
-          <textarea v-model="localSetting.config" type="text" placeholder="请填入配置" class="pl-form-textarea" />
+          <textarea v-model="localSetting.config" aria-label="资产分类配置" placeholder="请填入配置" class="pl-form-textarea" />
         </div>
       </div>
 
@@ -54,7 +54,7 @@
             数据存放位置
             <p>集中存放请填写文档 ID；按日期存放请填写笔记本 ID</p>
           </label>
-          <input type="text" v-model="localSetting.bookkeepingDocumentId" placeholder="记账数据存放位置" class="pl-form-input" />
+          <input type="text" v-model="localSetting.bookkeepingDocumentId" aria-label="记账数据存放位置" placeholder="文档或笔记本 ID" class="pl-form-input" />
         </div>
 
         <div class="pl-setting-row">
@@ -67,10 +67,10 @@
               <span class="pl-setting-help">- 按日期存放: 会按日记配置按天存放记账数据</span>
             </p>
           </label>
-          <select v-model="localSetting.bookkeepingStorageMode" class="pl-form-input">
-            <option value="central">集中存放</option>
-            <option value="date">按日期存放</option>
-          </select>
+          <div class="pl-setting-options" role="group" aria-label="存放方式">
+            <label><input type="radio" v-model="localSetting.bookkeepingStorageMode" value="central" :name="storageGroupName"><span>集中存放</span></label>
+            <label><input type="radio" v-model="localSetting.bookkeepingStorageMode" value="date" :name="storageGroupName"><span>按日期存放</span></label>
+          </div>
         </div>
 
         <div class="pl-setting-row">
@@ -78,7 +78,7 @@
             每月预算
             <p>用于后续记账统计，默认 3000 每月</p>
           </label>
-          <input type="text" v-model="localSetting.bookkeepingMonthlyBudget" placeholder="每月预算" class="pl-form-input" />
+          <input type="text" inputmode="decimal" v-model="localSetting.bookkeepingMonthlyBudget" aria-label="每月预算" placeholder="每月预算" class="pl-form-input" />
         </div>
 
         <div class="pl-setting-row pl-setting-row-top">
@@ -96,7 +96,7 @@
   ]
 }]</code></pre>
           </label>
-          <textarea v-model="localSetting.bookkeepingConfig" type="text" placeholder="请填入记账配置" class="pl-form-textarea" />
+          <textarea v-model="localSetting.bookkeepingConfig" aria-label="记账标签配置" placeholder="请填入记账配置" class="pl-form-textarea" />
         </div>
       </div>
 
@@ -107,7 +107,7 @@
             <p>粘贴完整的 symbol 标签，系统会自动解析图标名称和预览</p>
           </label>
           <div class="pl-icon-editor">
-            <textarea v-model="newIconSymbol" type="text" placeholder="<symbol id=&quot;iconExample&quot; viewBox=&quot;0 0 1024 1024&quot;>...</symbol>" class="pl-form-textarea" />
+            <textarea v-model="newIconSymbol" aria-label="图标 SVG 代码" placeholder="<symbol id=&quot;iconExample&quot; viewBox=&quot;0 0 1024 1024&quot;>...</symbol>" class="pl-form-textarea" />
             <div class="pl-icon-editor-footer">
               <div v-if="parsedIcon" class="pl-icon-preview-card">
                 <span class="pl-icon-preview" v-html="getIconPreview(parsedIcon.symbol)"></span>
@@ -148,7 +148,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref } from 'vue';
+import { computed, ref, useId } from 'vue';
 import { defaultIconSymbols } from '@/config/defaultIcons';
 import { sanitizeSvgSymbol } from '@/utils/pl-utils';
 
@@ -172,6 +172,7 @@ const localSetting = ref<SettingConfig>({
   ...props.settingConfData
 });
 const activeSettingSection = ref<"asset" | "bookkeeping" | "icon">("asset");
+const storageGroupName = useId();
 const iconList = ref<IconConfigItem[]>(parseIconConfig(localSetting.value.iconConfig));
 const newIconSymbol = ref("");
 const parsedIcon = computed(() => parseIconSymbol(newIconSymbol.value));
@@ -260,219 +261,242 @@ function getIconPreview(symbol: string): string {
 
 <style scoped lang="css">
 .pl-setting-main {
-  padding: 1rem 1.5rem;
-  color: var(--pl-color-text);
-  background-color: var(--pl-color-background);
+  --setting-bg: #f7f7f8;
+  --setting-panel: #fff;
+  --setting-soft: #f7f6f5;
+  --setting-tabs: #eeedef;
+  --setting-ink: #1d2026;
+  --setting-muted: #626a78;
+  --setting-border: #e1e2e5;
+  --setting-tint: #fff0e9;
+  --setting-accent: #9b3c22;
+  --setting-primary-bg: #1d2026;
+  --setting-primary-ink: #fff;
+  box-sizing: border-box;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  gap: 16px;
+  max-height: calc(100dvh - 100px);
+  padding: 16px 24px;
+  color: var(--setting-ink);
+  background: var(--setting-bg);
+  font: 14px/1.4 "Microsoft YaHei", system-ui, sans-serif;
+}
+
+:global(html[data-theme-mode="dark"] .pl-setting-main) {
+  --setting-bg: #1b1d21;
+  --setting-panel: #26292e;
+  --setting-soft: #2b2d31;
+  --setting-tabs: #303237;
+  --setting-ink: #f0f1f3;
+  --setting-muted: #b3bac4;
+  --setting-border: #3d4148;
+  --setting-tint: #43312b;
+  --setting-accent: #ffae91;
+  --setting-primary-bg: #eeeeef;
+  --setting-primary-ink: #1d2026;
 }
 
 .pl-setting-body {
-  display: flex;
-  gap: 0.75rem;
-  min-height: 28rem;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  gap: 12px;
+  min-height: 0;
 }
 
 .pl-setting-sidebar {
-  width: 10rem;
-  flex-shrink: 0;
-  border-radius: 0.5rem;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 4px;
+  width: min(100%, 330px);
+  box-sizing: border-box;
+  padding: 4px;
+  border-radius: 10px;
+  background: var(--setting-tabs);
 }
 
 .pl-setting-sidebar button {
-  width: 100%;
-  padding: 0.75rem 1rem;
+  padding: 7px 2px;
   border: 0;
-  border-radius: 0.4rem;
-  text-align: left;
-  color: var(--pl-color-text-secondary);
-  background-color: transparent;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--setting-muted);
+  font: inherit;
   cursor: pointer;
-  font-size: 1rem;
-  font-weight: bold;
 }
 
-.pl-setting-sidebar button.active {
-  color: var(--pl-color-text);
-  background-color: var(--pl-color-surface-light);
+.pl-setting-sidebar button[aria-current="page"] {
+  background: var(--setting-panel);
+  color: var(--setting-ink);
+  font-weight: 600;
 }
 
 .pl-setting-panel {
-  flex: 1;
-  padding: 0 1.25rem;
-  background-color: var(--pl-color-background);
-  border-radius: 0.5rem;
+  overflow: auto;
+  min-width: 0;
+  padding: 0 16px;
+  border-radius: 12px;
+  background: var(--setting-panel);
 }
 
 .pl-setting-row {
   display: grid;
-  grid-template-columns: 2fr 4fr;
-  gap: 1.5rem;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  gap: 16px;
   align-items: center;
-  border-bottom: 1px solid var(--pl-color-border);
-  padding: 1rem 0;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--setting-border);
 }
 
-.pl-setting-row:last-child {
-  border-bottom: 0;
-}
-
-.pl-setting-row-top {
-  align-items: start;
-}
-
-.pl-setting-row label {
-  color: var(--pl-color-primary);
-  font-size: 1rem;
-  font-weight: bold;
-}
+.pl-setting-row:last-child { border-bottom: 0; }
+.pl-setting-row-top { align-items: start; }
+.pl-setting-row > label { font-weight: 600; }
 
 .pl-setting-row p,
-.pl-setting-row pre,
-.pl-setting-intro p {
-  font-weight: lighter;
-  color: var(--pl-color-text-secondary);
-  font-size: 0.9rem;
+.pl-setting-row pre {
+  margin: 4px 0 0;
+  color: var(--setting-muted);
+  font-size: 12px;
+  font-weight: 400;
   line-height: 1.5;
-  margin: 0.25rem 0 0;
 }
 
 .pl-setting-row pre {
-  color: var(--pl-color-text-secondary);
-  font-size: 0.75rem;
-  margin-top: 0.5rem;
+  overflow-x: auto;
+  padding: 8px;
+  border-radius: 7px;
+  background: var(--setting-soft);
 }
 
-.pl-setting-row code {
-  color: var(--pl-color-text-secondary);
-}
-
-.pl-setting-row input,
-.pl-setting-row select,
-.pl-setting-row textarea {
-  width: 26rem;
-  color: var(--pl-color-text);
-  background-color: var(--pl-color-surface);
-  border-color: transparent;
-}
-
-.pl-setting-row textarea {
-  height: 12rem;
-  resize: none;
-}
-
-.pl-icon-editor {
-  display: grid;
-  gap: 0.75rem;
-  width: 26rem;
-}
-
-.pl-icon-editor textarea {
+.pl-setting-main .pl-form-input,
+.pl-setting-main .pl-form-textarea {
+  box-sizing: border-box;
   width: 100%;
-  height: 8rem;
+  min-width: 0;
+  min-height: 40px;
+  padding: 8px 10px;
+  border: 1px solid var(--setting-border);
+  border-radius: 8px;
+  color: var(--setting-ink);
+  background: var(--setting-panel);
 }
 
-.pl-icon-editor-footer {
+.pl-setting-main :is(.pl-form-input, .pl-form-textarea):focus-visible {
+  outline: 2px solid var(--setting-accent);
+  outline-offset: 1px;
+}
+
+.pl-setting-main :is(.pl-form-input, .pl-form-textarea)::placeholder {
+  color: var(--setting-muted);
+  opacity: 1;
+}
+
+.pl-setting-main .pl-form-textarea {
+  height: 136px;
+  resize: vertical;
+}
+
+.pl-setting-options {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.75rem;
+  flex-wrap: wrap;
+  gap: 6px;
 }
 
-.pl-icon-editor-footer button:disabled {
-  cursor: not-allowed;
-  opacity: 0.5;
+.pl-setting-options label { position: relative; }
+.pl-setting-options input { position: absolute; opacity: 0; }
+.pl-setting-options span {
+  display: block;
+  padding: 7px 10px;
+  border: 1px solid var(--setting-border);
+  border-radius: 8px;
+  background: var(--setting-soft);
+  cursor: pointer;
 }
 
+.pl-setting-options input:checked + span {
+  border-color: var(--setting-accent);
+  color: var(--setting-accent);
+  background: var(--setting-tint);
+}
+
+.pl-setting-options input:focus-visible + span {
+  outline: 2px solid var(--setting-accent);
+  outline-offset: 2px;
+}
+
+.pl-icon-editor,
 .pl-icon-list {
   display: grid;
-  gap: 0.5rem;
-  width: 26rem;
-  max-height: 22rem;
-  overflow: auto;
+  align-content: start;
+  gap: 8px;
+  min-width: 0;
 }
 
-.pl-icon-empty {
-  color: var(--pl-color-text-secondary);
-  font-size: 0.9rem;
-  padding: 0.75rem 0;
-}
-
+.pl-icon-editor-footer,
 .pl-icon-item,
 .pl-icon-preview-card {
   display: flex;
   align-items: center;
-  gap: 0.75rem;
+  gap: 8px;
 }
+
+.pl-icon-editor-footer button { margin-left: auto; }
+.pl-icon-editor-footer button:disabled { cursor: not-allowed; opacity: .5; }
+.pl-icon-list { max-height: 280px; overflow: auto; }
 
 .pl-icon-item {
-  border: 1px solid var(--pl-color-border);
-  border-radius: 0.5rem;
-  padding: 0.5rem;
+  padding: 8px;
+  border-radius: 8px;
+  background: var(--setting-soft);
 }
 
-.pl-icon-info {
-  flex: 1;
-  min-width: 0;
-}
-
-.pl-icon-info strong {
-  color: var(--pl-color-text);
-  font-size: 0.9rem;
-}
-
-.pl-icon-info p {
-  margin: 0.15rem 0 0;
-  font-size: 0.75rem;
-}
+.pl-icon-info { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.pl-icon-preview-card { min-width: 0; overflow-wrap: anywhere; }
 
 .pl-icon-preview {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 2rem;
-  height: 2rem;
-  color: var(--pl-color-text);
-  background-color: var(--pl-color-surface);
-  border-radius: 0.4rem;
-  flex-shrink: 0;
+  display: grid;
+  width: 32px;
+  height: 32px;
+  flex: none;
+  place-items: center;
+  border-radius: 7px;
+  background: var(--setting-tabs);
 }
 
 .pl-icon-preview :deep(svg) {
-  width: 1.2rem;
-  height: 1.2rem;
+  width: 18px;
+  height: 18px;
   fill: currentColor;
 }
 
-.pl-icon-error {
-  color: var(--pl-color-error);
-  font-size: 0.85rem;
-}
-
-.pl-setting-intro {
-  border-bottom: 1px solid var(--pl-color-border);
-  padding: 1rem 0;
-}
-
-.pl-setting-intro h3 {
-  margin: 0;
-  color: var(--pl-color-primary);
-  font-size: 1rem;
-}
+.pl-icon-empty { color: var(--setting-muted); }
+.pl-icon-error { color: var(--pl-color-error); font-size: 12px; }
 
 .pl-setting-footer {
   display: flex;
-  justify-content: end;
-  gap: 1rem;
-  padding-top: 1rem;
+  justify-content: flex-end;
+  gap: 8px;
 }
 
-.pl-setting-help {
-  color: var(--pl-color-text-secondary);
-  font-size: 0.75rem;
+.pl-setting-main .pl-button {
+  flex: none;
+  min-height: 36px;
+  color: var(--setting-ink);
+  border: 1px solid var(--setting-border);
+  border-radius: 8px;
+  background: var(--setting-panel);
+  font: inherit;
 }
 
-.pl-setting-primary-button {
-  color: var(--b3-theme-on-primary, #fff);
-  background-color: var(--pl-color-primary);
-  border-color: var(--pl-color-primary);
+.pl-setting-main .pl-setting-primary-button {
+  color: var(--setting-primary-ink);
+  background: var(--setting-primary-bg);
+  border-color: var(--setting-primary-bg);
+  font-weight: 600;
+}
+
+@media (max-width: 680px) {
+  .pl-setting-main { padding-inline: 12px; }
+  .pl-setting-row { grid-template-columns: minmax(0, 1fr); gap: 8px; }
 }
 </style>

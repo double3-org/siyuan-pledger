@@ -232,6 +232,7 @@ echarts.use([
 ]);
 
 const props = defineProps<{
+  openBlock?: (id: string) => void,
   settingConfData: SettingConfig // 配置数据
 }>();
 
@@ -487,6 +488,10 @@ function editBookkeepingItem(item: TimelineRecord) {
       confData: props.settingConfData,
       isMobile: true,
       initialRecord: item,
+      openBlock: props.openBlock && ((id: string) => {
+        bookkeepingEditDialog?.destroy();
+        props.openBlock?.(id);
+      }),
       onUpdate: async (record: BookkeepingRecord) => {
         const savedRecord = await saveBookkeepingRecordService({
           ...item,
@@ -524,6 +529,7 @@ function openLedgerEditDialog(title: string, ledgerData?: LedgerItem) {
     props: {
       confData: props.settingConfData,
       isMobile: true,
+      openBlock: props.openBlock,
       ledgerData: ledgerData ? [deepClone(ledgerData)] : undefined,
       onUpdate: async (item: LedgerItem[]) => {
         try {
@@ -552,7 +558,7 @@ async function editAssetData(item: LedgerItem[], originLedgerData?: LedgerItem):
 
   const originYear = originLedgerData.time?.split("-")[0];
   if (originYear === yearDate) {
-    return replaceAssetLedger(props.settingConfData, yearDate, originLedgerData, deepClone(item[0]));
+    return !!(await replaceAssetLedger(props.settingConfData, yearDate, originLedgerData, deepClone(item[0])));
   }
   return false;
 }
