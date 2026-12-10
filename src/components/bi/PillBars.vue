@@ -1,5 +1,7 @@
 <template>
-  <div v-if="points.length" ref="plot" class="pl-pill-scroll" :class="{ 'is-compact': compact }" tabindex="0" aria-label="趋势图">
+  <div v-if="points.length" ref="plot" class="pl-pill-scroll" :class="{ 'is-compact': compact, 'is-mobile': mobile }"
+    :tabindex="!mobile || mobileScrollable ? 0 : undefined" :role="mobileScrollable ? 'region' : undefined"
+    :aria-label="mobileScrollable ? '趋势图，可横向滑动' : '趋势图'">
     <div class="pl-pill-grid" :style="gridStyle">
       <div v-for="(point, index) in points" :key="index" class="pl-pill-point" :class="{ 'is-last': index === points.length - 1 }">
         <div class="pl-pill-track">
@@ -14,7 +16,7 @@
       </div>
     </div>
   </div>
-  <p v-else class="pl-pc-empty">暂无数据</p>
+  <p v-else :class="mobile ? 'empty' : 'pl-pc-empty'">{{ mobile ? '暂无趋势数据' : '暂无数据' }}</p>
 </template>
 
 <script setup lang="ts">
@@ -23,9 +25,11 @@ import { computed, ref, watch, watchPostEffect } from "vue";
 const props = defineProps<{
   points: { label: string; year?: string; value: number; amount: string; detail?: string }[];
   compact?: boolean;
+  mobile?: boolean;
 }>();
 const plot = ref<HTMLElement>();
 const plotWidth = ref(0);
+const mobileScrollable = computed(() => props.mobile && props.points.length > 6);
 watch(plot, (element, _, onCleanup) => {
   if (!element || !props.compact) return;
   const observer = new ResizeObserver(() => { plotWidth.value = element.clientWidth; });
@@ -34,6 +38,8 @@ watch(plot, (element, _, onCleanup) => {
 });
 const gridStyle = computed(() => {
   const count = props.points.length;
+  // 手机每屏放六列，更多数据沿水平方向排布。
+  if (props.mobile) return { gridTemplateColumns: `repeat(${count}, minmax(calc((100% - 30px) / 6), 1fr))` };
   if (!props.compact || !plotWidth.value) {
     return { gridTemplateColumns: `repeat(${count}, minmax(48px, 1fr))` };
   }
@@ -83,4 +89,20 @@ watchPostEffect(() => {
 .is-last .pl-pill-value { color: var(--pl-pc-accent-ink); font-weight: 700; }
 .pl-pill-date { min-height: 16px; color: var(--pl-pc-muted); font-size: 11px; white-space: nowrap; }
 .pl-pill-year { display: block; }
+.is-mobile { margin-top: 10px; overscroll-behavior-x: contain; scrollbar-width: thin; scroll-snap-type: x proximity; }
+.is-mobile .pl-pill-grid { gap: 6px; padding: 24px 0 0; }
+.is-mobile .pl-pill-point { gap: 5px; scroll-snap-align: end; }
+.is-mobile .pl-pill-track { height: 70px; }
+.is-mobile .pl-pill-bar {
+  width: min(23px, 80%);
+  min-height: 3px;
+  background: repeating-linear-gradient(135deg, var(--mobile-bar, #d6dadd) 0 6px, var(--mobile-bar-stripe, #ebedef) 6px 8px);
+}
+.is-mobile .is-last .pl-pill-bar { background: repeating-linear-gradient(135deg, #f88e6d 0 6px, #ffb29b 6px 8px); }
+.is-mobile .pl-pill-value { bottom: calc(100% + 3px); color: var(--ink, #1d2026); font-size: 11px; font-weight: 700; }
+.is-mobile .is-last .pl-pill-value { color: var(--accent-text, #9b3c22); }
+.is-mobile .pl-pill-date { color: var(--muted, #626a78); min-height: 0; }
+@media (max-width: 350px) {
+  .is-mobile .pl-pill-value, .is-mobile .pl-pill-date { font-size: 10px; }
+}
 </style>

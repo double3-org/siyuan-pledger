@@ -1,71 +1,80 @@
 <template>
-  <form class="pl-bookkeeping-edit-main" @keydown="onKeydown" @submit.prevent="confirm">
-    <fieldset class="pl-bookkeeping-type-tabs">
-      <legend>收支类型</legend>
-      <label>
-        <input type="radio" name="pl-bookkeeping-type" value="expense" v-model="bookkeepingType" />
-        <span>支出</span>
-      </label>
-      <label>
-        <input type="radio" name="pl-bookkeeping-type" value="income" v-model="bookkeepingType" />
-        <span>收入</span>
-      </label>
-    </fieldset>
+  <form class="pl-bookkeeping-edit-main" :class="{ 'pl-mobile-sheet-form is-sheet': sheet }"
+    @keydown="onKeydown" @submit.prevent="confirm">
+    <div class="pl-bookkeeping-fields" :class="{ 'pl-mobile-sheet-body': sheet }" :inert="busy">
+      <fieldset class="pl-bookkeeping-type-tabs">
+        <legend>收支类型</legend>
+        <label>
+          <input type="radio" name="pl-bookkeeping-type" value="expense" v-model="bookkeepingType" />
+          <span>支出</span>
+        </label>
+        <label>
+          <input type="radio" name="pl-bookkeeping-type" value="income" v-model="bookkeepingType" />
+          <span>收入</span>
+        </label>
+      </fieldset>
 
-    <div class="pl-bookkeeping-amount-field">
-      <label :for="amountId">金额（元）</label>
-      <div class="pl-bookkeeping-amount-tools">
-        <button v-if="calculatorOpen" type="button" class="pl-bookkeeping-secondary"
-          @click="deleteAmount">退格</button>
-        <button type="button" class="pl-bookkeeping-secondary pl-bookkeeping-calculator-toggle"
-          :aria-expanded="calculatorOpen" @click="calculatorOpen = !calculatorOpen">计算器</button>
+      <div class="pl-bookkeeping-amount-field">
+        <label :for="amountId">{{ sheet ? '金额' : '金额（元）' }}</label>
+        <div v-if="!sheet" class="pl-bookkeeping-amount-tools">
+          <button v-if="calculatorOpen" type="button" class="pl-bookkeeping-secondary"
+            @click="deleteAmount">退格</button>
+          <button type="button" class="pl-bookkeeping-secondary pl-bookkeeping-calculator-toggle"
+            :aria-expanded="calculatorOpen" @click="calculatorOpen = !calculatorOpen">计算器</button>
+        </div>
+        <input :id="amountId" class="pl-bookkeeping-amount" type="text" inputmode="decimal"
+          autocomplete="off" placeholder="0.00" :autofocus="!isMobile && !sheet" :value="amountText"
+          @input="updateAmount" @keydown="onAmountKeydown" />
       </div>
-      <input :id="amountId" class="pl-bookkeeping-amount" type="text" inputmode="decimal"
-        autocomplete="off" placeholder="0.00" :autofocus="!isMobile" :value="amountText" @input="updateAmount"
-        @keydown="onAmountKeydown" />
+
+      <div v-if="!sheet && calculatorOpen" class="pl-bookkeeping-keypad">
+        <button v-for="key in keypadKeys" :key="key.value" type="button" :class="key.className"
+          @click="handleKey(key.value)">
+          {{ key.label }}
+        </button>
+      </div>
+
+      <fieldset class="pl-bookkeeping-category">
+        <legend>一级分类</legend>
+        <div>
+          <button v-for="(item, index) in bookkeepingConfigList" :key="index" type="button"
+            :aria-pressed="selectedParentIndex === index" @click="selectParent(index)">{{ item.name }}</button>
+        </div>
+      </fieldset>
+
+      <fieldset class="pl-bookkeeping-category">
+        <legend>二级分类</legend>
+        <div>
+          <button v-for="(item, index) in childConfigList" :key="index" type="button"
+            :aria-pressed="selectedChildIndex === index" @click="selectedChildIndex = index">{{ item.name }}</button>
+        </div>
+      </fieldset>
+
+      <MobileDateField v-if="sheet" v-model="selectedDate" label="日期" field="bill" :disabled="busy" />
+      <label v-else class="pl-bookkeeping-field">日期
+        <input type="date" v-model="selectedDate" required />
+      </label>
+      <label class="pl-bookkeeping-field">备注
+        <input type="text" v-model="remark" placeholder="选填" />
+      </label>
+      <p v-if="sheet && error" class="pl-mobile-sheet-error" role="alert">{{ error }}</p>
     </div>
 
-    <div v-if="calculatorOpen" class="pl-bookkeeping-keypad">
-      <button v-for="key in keypadKeys" :key="key.value" type="button" :class="key.className"
-        @click="handleKey(key.value)">
-        {{ key.label }}
-      </button>
-    </div>
-
-    <fieldset class="pl-bookkeeping-category">
-      <legend>一级分类</legend>
-      <div>
-        <button v-for="(item, index) in bookkeepingConfigList" :key="index" type="button"
-          :aria-pressed="selectedParentIndex === index" @click="selectParent(index)">{{ item.name }}</button>
-      </div>
-    </fieldset>
-
-    <fieldset class="pl-bookkeeping-category">
-      <legend>二级分类</legend>
-      <div>
-        <button v-for="(item, index) in childConfigList" :key="index" type="button"
-          :aria-pressed="selectedChildIndex === index" @click="selectedChildIndex = index">{{ item.name }}</button>
-      </div>
-    </fieldset>
-
-    <label class="pl-bookkeeping-field">日期
-      <input type="date" v-model="selectedDate" required />
-    </label>
-    <label class="pl-bookkeeping-field">备注
-      <input type="text" v-model="remark" placeholder="选填" />
-    </label>
-
-    <div class="pl-bookkeeping-actions">
+    <div class="pl-bookkeeping-actions" :class="{ 'pl-mobile-sheet-footer': sheet }">
       <div v-if="isEditMode" class="pl-bookkeeping-source-actions">
         <button type="button" class="pl-bookkeeping-secondary pl-bookkeeping-delete"
+          :class="{ 'pl-mobile-sheet-text-button pl-mobile-sheet-danger': sheet }" :disabled="busy"
           @click="emit('deleteRecord')">删除</button>
         <button v-if="initialRecord?.blockId && openBlock" type="button" class="pl-bookkeeping-secondary"
+          :class="{ 'pl-mobile-sheet-text-button': sheet }" :disabled="busy"
           @click="openBlock(initialRecord.blockId)">跳转到块</button>
       </div>
-      <button v-else type="button" class="pl-bookkeeping-secondary pl-bookkeeping-repeat"
+      <button v-else-if="!sheet" type="button" class="pl-bookkeeping-secondary pl-bookkeeping-repeat"
         :disabled="!canSave" @click="saveAgain">保存并再记</button>
-      <button type="button" class="pl-bookkeeping-secondary" @click="emit('close')">取消</button>
-      <button type="submit" class="pl-bookkeeping-confirm" :disabled="!canSave">
+      <button type="button" class="pl-bookkeeping-secondary" :class="{ 'pl-mobile-sheet-text-button': sheet }"
+        :disabled="busy" @click="emit('close')">{{ backToDay ? '返回明细' : '取消' }}</button>
+      <button type="submit" class="pl-bookkeeping-confirm" :class="{ 'pl-mobile-sheet-primary': sheet }"
+        :disabled="!canSave || busy">
         保存记录
       </button>
     </div>
@@ -77,6 +86,7 @@ import currency from "currency.js";
 import { computed, onMounted, ref, useId } from 'vue';
 import { showMessage } from 'siyuan';
 import { getCurrentTime } from "@/api/siyuanApi"
+import MobileDateField from "@/components/custom/MobileDateField.vue"
 
 const emit = defineEmits<{
   (e: "update", value: BookkeepingRecord): void
@@ -90,6 +100,10 @@ const props = defineProps<{
   openBlock?: (id: string) => void
   initialRecord?: BookkeepingRecord & { blockId?: string } // 编辑时传入的原记录
   isMobile?: boolean // 兼容桌面与移动端弹窗传参
+  sheet?: boolean
+  busy?: boolean
+  backToDay?: boolean
+  error?: string
 }>();
 
 const bookkeepingType = ref<"expense" | "income">("expense");
@@ -298,6 +312,7 @@ const deleteAmount = () => {
 }
 
 const confirm = () => {
+  if (props.busy) return;
   const data = getBookkeepingRecord();
   if (!data) return;
 
@@ -347,6 +362,8 @@ function resetForm() {
 }
 
 const onKeydown = (event: KeyboardEvent) => {
+  // 移动弹层统一处理退出，桌面计算器继续使用原有快捷键。
+  if (props.sheet) return;
   const target = event.target as HTMLElement | null;
   if (target?.tagName === "INPUT" || target?.tagName === "TEXTAREA") {
     if (event.key === "Escape") emit("close");
@@ -408,6 +425,8 @@ function formatAmount(value: number): string {
   color: var(--pl-color-text);
   font-size: 14px;
 }
+
+.pl-bookkeeping-fields:not(.pl-mobile-sheet-body) { display: contents; }
 
 .pl-bookkeeping-type-tabs,
 .pl-bookkeeping-category {
@@ -610,4 +629,53 @@ function formatAmount(value: number): string {
     font-size: 16px;
   }
 }
+
+.is-sheet fieldset { margin: 0; }
+
+.is-sheet legend { margin-bottom: 5px; }
+
+.is-sheet .pl-bookkeeping-type-tabs label { flex: none; }
+
+.is-sheet .pl-bookkeeping-type-tabs span,
+.is-sheet .pl-bookkeeping-category button {
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 40px;
+  padding: 7px 12px;
+  border: 1px solid transparent;
+  border-radius: 99px;
+  background: var(--soft, #f1f0ef);
+  color: inherit;
+}
+
+.is-sheet .pl-bookkeeping-type-tabs input:checked + span,
+.is-sheet .pl-bookkeeping-category button[aria-pressed="true"] {
+  border-color: var(--pl-editor-accent-border, #f3c6b7);
+  background: var(--warm, #fff0e9);
+  color: var(--accent-text, #9b3c22);
+  box-shadow: none;
+  font-weight: 650;
+}
+
+.is-sheet .pl-bookkeeping-field,
+.is-sheet .pl-bookkeeping-amount-field { gap: 4px; }
+
+.is-sheet .pl-bookkeeping-field input,
+.is-sheet .pl-bookkeeping-amount {
+  min-height: 44px;
+  padding: 7px 9px;
+  border-color: var(--field-border, #d9dbe0);
+  border-radius: 8px;
+  background: var(--white, #fff);
+  font-size: 16px;
+}
+
+.is-sheet .pl-bookkeeping-amount {
+  background: var(--soft, #f1f0ef);
+  font-size: 24px;
+}
+
+.is-sheet .pl-bookkeeping-source-actions { gap: 8px; margin-inline-end: 0; }
 </style>
