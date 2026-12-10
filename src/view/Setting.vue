@@ -8,9 +8,6 @@
         <button type="button" :aria-current="activeSettingSection === 'bookkeeping' ? 'page' : undefined" @click="activeSettingSection = 'bookkeeping'">
           记账配置
         </button>
-        <button type="button" :aria-current="activeSettingSection === 'icon' ? 'page' : undefined" @click="activeSettingSection = 'icon'">
-          图标配置
-        </button>
       </nav>
 
       <div v-if="activeSettingSection === 'asset'" class="pl-setting-panel">
@@ -100,44 +97,6 @@
         </div>
       </div>
 
-      <div v-if="activeSettingSection === 'icon'" class="pl-setting-panel">
-        <div class="pl-setting-row pl-setting-row-top">
-          <label>
-            新增图标
-            <p>粘贴完整的 symbol 标签，系统会自动解析图标名称和预览</p>
-          </label>
-          <div class="pl-icon-editor">
-            <textarea v-model="newIconSymbol" aria-label="图标 SVG 代码" placeholder="<symbol id=&quot;iconExample&quot; viewBox=&quot;0 0 1024 1024&quot;>...</symbol>" class="pl-form-textarea" />
-            <div class="pl-icon-editor-footer">
-              <div v-if="parsedIcon" class="pl-icon-preview-card">
-                <span class="pl-icon-preview" v-html="getIconPreview(parsedIcon.symbol)"></span>
-                <code>{{ parsedIcon.name }}</code>
-              </div>
-              <span v-else-if="newIconSymbol" class="pl-icon-error">{{ iconError }}</span>
-              <button class="pl-button" :disabled="!parsedIcon" @click="addIcon">添加图标</button>
-            </div>
-          </div>
-        </div>
-
-        <div class="pl-setting-row pl-setting-row-top">
-          <label>
-            已有图标
-            <p>用户维护的图标</p>
-          </label>
-          <div class="pl-icon-list">
-            <div v-if="!iconList.length" class="pl-icon-empty">暂无自定义图标</div>
-            <div v-for="item in iconList" :key="item.name" class="pl-icon-item">
-              <span class="pl-icon-preview" v-html="getIconPreview(item.symbol)"></span>
-              <div class="pl-icon-info">
-                <strong>{{ item.name }}</strong>
-                <p>{{ getSymbolViewBox(item.symbol) }}</p>
-              </div>
-              <button class="pl-button" @click="removeIcon(item.name)">删除</button>
-            </div>
-          </div>
-        </div>
-      </div>
-
     </div>
 
     <div class="pl-setting-footer">
@@ -148,9 +107,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref, useId } from 'vue';
-import { defaultIconSymbols } from '@/config/defaultIcons';
-import { sanitizeSvgSymbol } from '@/utils/pl-utils';
+import { ref, useId } from 'vue';
 
 const props = defineProps<{
   // 关闭设置面板
@@ -160,103 +117,23 @@ const props = defineProps<{
   settingConfData: SettingConfig
 }>();
 
-const defaultIconNames = new Set(defaultIconSymbols.map(getSymbolName).filter(Boolean));
-
 // 初始化本地设置数据
 const localSetting = ref<SettingConfig>({
   bookkeepingDocumentId: "",
   bookkeepingStorageMode: "",
   bookkeepingMonthlyBudget: "3000",
   bookkeepingConfig: "",
+  // 旧设置中的图标仍可供现有分类引用，保存时随其他设置原样带回。
   iconConfig: "[]",
   ...props.settingConfData
 });
-const activeSettingSection = ref<"asset" | "bookkeeping" | "icon">("asset");
+const activeSettingSection = ref<"asset" | "bookkeeping">("asset");
 const storageGroupName = useId();
-const iconList = ref<IconConfigItem[]>(parseIconConfig(localSetting.value.iconConfig));
-const newIconSymbol = ref("");
-const parsedIcon = computed(() => parseIconSymbol(newIconSymbol.value));
-const iconError = computed(() => {
-  if (!newIconSymbol.value.trim()) return "";
-  if (!newIconSymbol.value.includes("<symbol")) return "请粘贴完整的 symbol 标签";
-  if (!getSymbolName(newIconSymbol.value)) return "没有解析到 symbol 的 id";
-  if (!getSymbolName(newIconSymbol.value).startsWith("icon")) return "图标 id 需要以 icon 开头";
-  if (defaultIconNames.has(getSymbolName(newIconSymbol.value))) return "该图标是内置默认图标，不需要重复维护";
-  return "图标内容无法解析";
-});
 
 // 保存设置数据
 const saveSettingData = () => {
-  syncIconConfig();
   props.saveSetting(localSetting.value);
 };
-
-function addIcon() {
-  if (!parsedIcon.value) return;
-
-  const icon = parsedIcon.value;
-  const index = iconList.value.findIndex(item => item.name === icon.name);
-  if (index >= 0) {
-    iconList.value[index] = icon;
-  } else {
-    iconList.value.push(icon);
-  }
-  syncIconConfig();
-  newIconSymbol.value = "";
-}
-
-function removeIcon(name: string) {
-  iconList.value = iconList.value.filter(item => item.name !== name);
-  syncIconConfig();
-}
-
-function syncIconConfig() {
-  localSetting.value.iconConfig = JSON.stringify(iconList.value, null, 2);
-}
-
-function parseIconConfig(iconConfig: string): IconConfigItem[] {
-  try {
-    const data = JSON.parse(iconConfig || "[]");
-    if (!Array.isArray(data)) return [];
-
-    return data
-      .map((item: IconConfigItem) => parseIconSymbol(item?.symbol || ""))
-      .filter((item: IconConfigItem | undefined): item is IconConfigItem => !!item);
-  } catch (error) {
-    console.error("图标配置解析失败，用户自定义图标将显示为空", error);
-    return [];
-  }
-}
-
-function parseIconSymbol(symbol: string): IconConfigItem | undefined {
-  const symbolText = sanitizeSvgSymbol(symbol);
-  const name = getSymbolName(symbolText);
-  if (!symbolText || !name || !name.startsWith("icon") || defaultIconNames.has(name)) return undefined;
-
-  return {
-    name,
-    symbol: symbolText,
-  };
-}
-
-function getSymbolName(symbol: string): string {
-  return symbol.match(/\bid=["']([^"']+)["']/)?.[1] || "";
-}
-
-function getSymbolViewBox(symbol: string): string {
-  return symbol.match(/\bviewBox=["']([^"']+)["']/)?.[1] || "未设置 viewBox";
-}
-
-function getIconPreview(symbol: string): string {
-  const safeSymbol = sanitizeSvgSymbol(symbol);
-  const viewBox = safeSymbol.match(/\bviewBox=["']([^"']+)["']/)?.[1] || "0 0 1024 1024";
-  const content = safeSymbol
-    .replace(/<symbol[^>]*>/, "")
-    .replace(/<\/symbol>/, "")
-    .trim();
-
-  return `<svg viewBox="${viewBox}" aria-hidden="true">${content}</svg>`;
-}
 </script>
 
 <style scoped lang="css">
@@ -271,6 +148,7 @@ function getIconPreview(symbol: string): string {
   --setting-tint: #fff0e9;
   --setting-accent: #9b3c22;
   --setting-primary-bg: #1d2026;
+  --setting-primary-hover: #343a44;
   --setting-primary-ink: #fff;
   box-sizing: border-box;
   display: grid;
@@ -294,6 +172,7 @@ function getIconPreview(symbol: string): string {
   --setting-tint: #43312b;
   --setting-accent: #ffae91;
   --setting-primary-bg: #eeeeef;
+  --setting-primary-hover: #d7dae0;
   --setting-primary-ink: #1d2026;
 }
 
@@ -306,9 +185,9 @@ function getIconPreview(symbol: string): string {
 
 .pl-setting-sidebar {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 4px;
-  width: min(100%, 330px);
+  width: min(100%, 220px);
   box-sizing: border-box;
   padding: 4px;
   border-radius: 10px;
@@ -349,7 +228,7 @@ function getIconPreview(symbol: string): string {
 }
 
 .pl-setting-row:last-child { border-bottom: 0; }
-.pl-setting-row-top { align-items: start; }
+.pl-setting-row-top { align-items: stretch; }
 .pl-setting-row > label { font-weight: 600; }
 
 .pl-setting-row p,
@@ -392,7 +271,8 @@ function getIconPreview(symbol: string): string {
 }
 
 .pl-setting-main .pl-form-textarea {
-  height: 136px;
+  height: auto;
+  min-height: 136px;
   resize: vertical;
 }
 
@@ -424,54 +304,6 @@ function getIconPreview(symbol: string): string {
   outline-offset: 2px;
 }
 
-.pl-icon-editor,
-.pl-icon-list {
-  display: grid;
-  align-content: start;
-  gap: 8px;
-  min-width: 0;
-}
-
-.pl-icon-editor-footer,
-.pl-icon-item,
-.pl-icon-preview-card {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.pl-icon-editor-footer button { margin-left: auto; }
-.pl-icon-editor-footer button:disabled { cursor: not-allowed; opacity: .5; }
-.pl-icon-list { max-height: 280px; overflow: auto; }
-
-.pl-icon-item {
-  padding: 8px;
-  border-radius: 8px;
-  background: var(--setting-soft);
-}
-
-.pl-icon-info { flex: 1; min-width: 0; overflow-wrap: anywhere; }
-.pl-icon-preview-card { min-width: 0; overflow-wrap: anywhere; }
-
-.pl-icon-preview {
-  display: grid;
-  width: 32px;
-  height: 32px;
-  flex: none;
-  place-items: center;
-  border-radius: 7px;
-  background: var(--setting-tabs);
-}
-
-.pl-icon-preview :deep(svg) {
-  width: 18px;
-  height: 18px;
-  fill: currentColor;
-}
-
-.pl-icon-empty { color: var(--setting-muted); }
-.pl-icon-error { color: var(--pl-color-error); font-size: 12px; }
-
 .pl-setting-footer {
   display: flex;
   justify-content: flex-end;
@@ -493,6 +325,11 @@ function getIconPreview(symbol: string): string {
   background: var(--setting-primary-bg);
   border-color: var(--setting-primary-bg);
   font-weight: 600;
+}
+
+.pl-setting-main .pl-setting-primary-button:hover {
+  background-color: var(--setting-primary-hover);
+  border-color: var(--setting-primary-hover);
 }
 
 @media (max-width: 680px) {
