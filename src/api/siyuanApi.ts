@@ -46,7 +46,7 @@ export async function getPathAndNoteId(
 /**
  * 根据文档id获取文档可读路径 /api/filetree/getHPathByID
  * @param {string} id 文档id
- * @return {notebook: string; path: string} 笔记本id 和 文件路径
+ * @return {string} 文档可读路径，失败时为空字符串
  */
 export async function getHPath(id: string): Promise<string> {
   const normalizedId = id?.trim();
@@ -87,8 +87,8 @@ export async function getFileTreeById(id: string): Promise<IFile[]> {
 /**
  * 创建文档, 根据名称，在父文档下创建
  * 1、getHPath
- * 1、getPathAndNoteId
- * 2、创建文档 /api/filetree/createDocWithMd
+ * 2、getPathAndNoteId
+ * 3、创建文档 /api/filetree/createDocWithMd
  * @param title 文档标题
  * @param pDocId 父文档id
  * @return 文档id
@@ -281,11 +281,7 @@ async function executeSql(sql: string): Promise<IWebSocketData | undefined> {
  * @return {boolean} 是否锁定成功
  */
 export async function blockDocument(id: string): Promise<boolean> {
-  const resp = await postSiyuanApi("/api/attr/setBlockAttrs", {
-    id: id,
-    attrs: { "custom-sy-readonly": "true" },
-  });
-  return resp?.code === 0;
+  return setBlockAttrs(id, { "custom-sy-readonly": "true" });
 }
 
 /**
@@ -414,7 +410,7 @@ export async function getBookkeepingRecordsByPledge(
 }
 
 /**
- * 获取当前系统时间 /api/system/currentTime
+ * 获取当前系统日期，格式为 YYYY-MM-DD。
  */
 export async function getCurrentTime() {
   return (await getCurrentDateTime()).date;

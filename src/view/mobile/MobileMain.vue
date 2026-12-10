@@ -175,11 +175,11 @@ import MobileDateField from "@/components/custom/MobileDateField.vue";
 import { getAssetLedgerListByDateRange, replaceAssetLedger, saveAssetLedger, type AssetWriteResult } from "@/services/assetLedgerService";
 import { deleteBookkeepingRecord, loadBookkeepingRecords, saveBookkeepingRecord, type StoredBookkeepingRecord } from "@/services/bookkeepingService";
 import { getRequiredSettingMessage } from "@/utils/pl-utils";
+import type { DateRange } from "@/types/date-range";
 import MobileSheet from "./MobileSheet.vue";
 
 const props = defineProps<{ settingConfData: SettingConfig; openBlock?: (id: string) => void }>();
 type Page = "bill" | "assets";
-type Range = { start: string; end: string; custom: boolean };
 type TimelineRecord = StoredBookkeepingRecord & { id: string };
 type AssetRow = { date: string; items: LedgerItem[]; total: number };
 type Sheet = "range" | "day" | "bill" | "asset" | "delete-bill" | "delete-asset";
@@ -193,8 +193,8 @@ const screen = ref<HTMLElement>();
 const today = ref(new Date());
 const todayKey = computed(() => dateKey(today.value));
 const yesterdayKey = computed(() => dateKey(shiftDays(today.value, -1)));
-const billPreset = computed<Range>(() => ({ start: dateKey(shiftDays(today.value, -29)), end: todayKey.value, custom: false }));
-const assetPreset = computed<Range>(() => {
+const billPreset = computed<DateRange>(() => ({ start: dateKey(shiftDays(today.value, -29)), end: todayKey.value, custom: false }));
+const assetPreset = computed<DateRange>(() => {
   const start = new Date(today.value);
   start.setFullYear(start.getFullYear() - 1);
   if (start.getMonth() !== today.value.getMonth()) start.setDate(0);
@@ -217,7 +217,7 @@ let bookkeepingRevision = 0;
 let assetRevision = 0;
 let assetsLoaded = false;
 const sheet = ref<Sheet | null>(null);
-const rangeDraft = ref<Range>({ ...billPreset.value });
+const rangeDraft = ref<DateRange>({ ...billPreset.value });
 const rangeError = ref("");
 const billError = ref("");
 const assetError = ref("");
@@ -267,7 +267,7 @@ function amountLabel(value: number) {
 function signedMoney(value: number) {
   return `${value >= 0 ? "+" : "−"}${money(Math.abs(value))}`;
 }
-function inRange(date: string | undefined, range: Range) {
+function inRange(date: string | undefined, range: DateRange) {
   return !!date && date >= range.start && date <= range.end;
 }
 function group<T>(rows: T[], key: (row: T) => string) {
@@ -389,7 +389,7 @@ async function refreshBookkeeping() {
   }
 }
 
-async function loadAssets(range: Range): Promise<boolean> {
+async function loadAssets(range: DateRange): Promise<boolean> {
   const revision = ++assetRevision;
   loadingAssets.value = true;
   try {
@@ -441,7 +441,7 @@ function openRange() {
   rangeError.value = "";
   sheet.value = "range";
 }
-async function applyRange(range: Range) {
+async function applyRange(range: DateRange) {
   if (busy.value) return;
   if (!range.start || !range.end || range.start > range.end) {
     rangeError.value = "结束日期需晚于或等于起始日期";

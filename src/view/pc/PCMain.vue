@@ -11,7 +11,7 @@
           @records-changed="bookkeepingRecords = $event" />
       </template>
       <template v-else-if="activePage === 'asset'">
-        <Latest ref="assetSidebar" :open-block="openBlock" :settingConfData="settingConfData" :latestLedgerList="latestLedgerList"
+        <AssetLatest ref="assetSidebar" :open-block="openBlock" :settingConfData="settingConfData" :latestLedgerList="latestLedgerList"
           :accountTotal="accountTotal" :accountDate="accountDate" :isMobile="false" @initData="loadAssets(undefined, $event)" />
         <section class="pl-pc-side-card pl-pc-asset-trend">
           <div class="pl-pc-card-title">资产走势 <span>{{ assetRange.custom ? '自定义范围' : '最近一年' }}</span></div>
@@ -144,11 +144,12 @@ import { getCurrentDateTime } from "@/api/siyuanApi";
 import BookkeepingLatest from "@/components/BookkeepingLatest.vue";
 import DayBookkeepingDetails from "@/components/DayBookkeepingDetails.vue";
 import { alert } from "@/utils/dialog-utils";
-import Latest from "@/components/Latest.vue";
+import AssetLatest from "@/components/AssetLatest.vue";
 import DataMaintenance from "@/components/DataMaintenance.vue";
 import RangeFilter from "@/components/custom/RangeFilter.vue";
 import PillBars from "@/components/bi/PillBars.vue";
 import { getAssetLedgerListByDateRange, type AssetWriteResult } from "@/services/assetLedgerService";
+import type { DateRange } from "@/types/date-range";
 
 const props = defineProps<{ settingConfData: SettingConfig; openBlock: (blockId: string) => void }>();
 const pages = [
@@ -158,14 +159,13 @@ const pages = [
 ] as const;
 const activePage = ref<typeof pages[number]["id"]>("bookkeeping");
 const bookkeepingSidebar = ref<InstanceType<typeof BookkeepingLatest>>();
-const assetSidebar = ref<InstanceType<typeof Latest>>();
+const assetSidebar = ref<InstanceType<typeof AssetLatest>>();
 const maintenanceSidebar = ref<HTMLElement | null>(null);
-type Range = { start: string; end: string; custom: boolean };
 const today = ref(new Date());
 const billPreset = computed(() => presetRange(30));
 const assetPreset = computed(() => presetRange(364));
-const billRange = ref<Range>(billPreset.value);
-const assetRange = ref<Range>(assetPreset.value);
+const billRange = ref<DateRange>(billPreset.value);
+const assetRange = ref<DateRange>(assetPreset.value);
 const bookkeepingRecords = ref<(BookkeepingRecord & { id: string; displayTime: string })[]>([]);
 const bookkeepingUpdatedAt = ref("");
 const trendMode = ref<"day" | "month">("day");
@@ -183,7 +183,7 @@ function shiftedDate(date: Date | string, days: number) {
   shifted.setDate(shifted.getDate() + days);
   return dateKey(shifted);
 }
-function presetRange(days: number): Range {
+function presetRange(days: number): DateRange {
   return { start: shiftedDate(today.value, -days), end: dateKey(today.value), custom: false };
 }
 function shortDate(date: string) {

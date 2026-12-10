@@ -290,24 +290,6 @@ strong, .num { font-variant-numeric: tabular-nums; }
 .tabbar button[aria-current="page"] { background-color: var(--white); color: var(--ink); font-weight: 700; }
 
 .mobile-range-form { display: grid; grid-template-rows: minmax(0, 1fr) auto; min-height: 0; }
-.mobile-sheet-body {
-  display: grid;
-  align-content: start;
-  min-height: 0;
-  gap: 12px;
-  padding: 14px 18px;
-  overflow: auto;
-  overscroll-behavior: contain;
-}
-.mobile-sheet-footer {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 8px;
-  padding: 10px 14px calc(10px + env(safe-area-inset-bottom));
-  border-top: 1px solid var(--line);
-}
 .mobile-sheet-footer .text-button { padding-inline: 3px; }
 .mobile-sheet-footer .primary { margin-inline-start: auto; }
 .mobile-sheet-body label { display: grid; min-width: 0; gap: 4px; }
@@ -331,5 +313,4 @@ strong, .num { font-variant-numeric: tabular-nums; }
 @media (max-width: 350px) {
   .pl-mobile-workspace { --card-inset: 11px; }
   .mobile-screen { padding-inline: 10px; }
-  .mobile-sheet-body { padding-inline: 13px; }
 }

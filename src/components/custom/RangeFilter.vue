@@ -29,13 +29,14 @@
 
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref } from "vue";
+import type { DateRange } from "@/types/date-range";
 
 const props = defineProps<{
   presetLabel: string;
-  preset: { start: string; end: string };
-  range: { start: string; end: string; custom: boolean };
+  preset: Pick<DateRange, "start" | "end">;
+  range: DateRange;
 }>();
-const emit = defineEmits<{ apply: [range: { start: string; end: string; custom: boolean }] }>();
+const emit = defineEmits<{ apply: [range: DateRange] }>();
 const root = ref<HTMLElement>();
 const trigger = ref<HTMLButtonElement>();
 const firstInput = ref<HTMLInputElement>();
