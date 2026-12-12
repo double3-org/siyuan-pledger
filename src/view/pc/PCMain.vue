@@ -1,10 +1,20 @@
 <template>
   <div class="pl-pc-main">
     <aside class="pl-pc-main-left">
-      <nav class="pl-pc-tabs" aria-label="账本页面">
-        <button v-for="page in pages" :key="page.id" type="button"
-          :aria-current="activePage === page.id ? 'page' : undefined" @click="activePage = page.id">{{ page.title }}</button>
-      </nav>
+      <div class="pl-pc-navigation">
+        <nav class="pl-pc-tabs" aria-label="账本页面">
+          <button v-for="page in pages" :key="page.id" type="button"
+            :aria-current="activePage === page.id ? 'page' : undefined" @click="activePage = page.id">{{ page.title }}</button>
+        </nav>
+        <button v-if="aiImportHistory" type="button" class="pl-pc-ai" aria-label="云导入" title="云导入" aria-haspopup="dialog"
+          @click="showAiImport = true">
+          <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+            stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M7 18h10a4 4 0 0 0 .8-7.92 6 6 0 0 0-11.6-1.16A4.5 4.5 0 0 0 7 18Z" />
+          </svg>
+          <span class="pl-pc-ai-label">云导入</span>
+        </button>
+      </div>
 
       <template v-if="activePage === 'bookkeeping'">
         <BookkeepingLatest ref="bookkeepingSidebar" :open-block="openBlock" :settingConfData="settingConfData"
@@ -133,6 +143,9 @@
 
       <DataMaintenance v-else :setting-conf-data="settingConfData" :open-block="openBlock" :sidebar-target="maintenanceSidebar" />
     </main>
+    <AiImportDialog v-if="showAiImport && aiImportHistory" :setting="settingConfData" :history="aiImportHistory"
+      :initial-kind="activePage === 'asset' ? 'asset' : 'bill'" :open-setting="openSettings"
+      :on-close="() => showAiImport = false" :on-imported="applyAiImport" />
   </div>
 </template>
 
@@ -142,6 +155,7 @@ import { computed, onMounted, ref, watch } from "vue";
 import { showMessage } from "siyuan";
 import { getCurrentDateTime } from "@/api/siyuanApi";
 import BookkeepingLatest from "@/components/BookkeepingLatest.vue";
+import AiImportDialog from "@/components/AiImportDialog.vue";
 import DayBookkeepingDetails from "@/components/DayBookkeepingDetails.vue";
 import { alert } from "@/utils/dialog-utils";
 import AssetLatest from "@/components/AssetLatest.vue";
@@ -149,9 +163,16 @@ import DataMaintenance from "@/components/DataMaintenance.vue";
 import RangeFilter from "@/components/custom/RangeFilter.vue";
 import PillBars from "@/components/bi/PillBars.vue";
 import { getAssetLedgerListByDateRange, type AssetWriteResult } from "@/services/assetLedgerService";
+import type { AiImportHistory, AiImportResult } from "@/services/aiImportService";
 import type { DateRange } from "@/types/date-range";
 
-const props = defineProps<{ settingConfData: SettingConfig; openBlock: (blockId: string) => void }>();
+const props = defineProps<{
+  settingConfData: SettingConfig;
+  openBlock: (blockId: string) => void;
+  openSettings?: () => void;
+  aiImportHistory?: AiImportHistory;
+}>();
+const showAiImport = ref(false);
 const pages = [
   { id: "bookkeeping", title: "记账" },
   { id: "asset", title: "资产" },
@@ -331,7 +352,12 @@ const assetPoints = computed(() => {
   }));
 });
 let assetRequest = 0;
-async function loadAssets(requestedRange = assetRange.value, written?: AssetWriteResult) {
+function applyAiImport(result: AiImportResult) {
+  if (result.bills.length) bookkeepingSidebar.value?.applyImportedRecords(result.bills);
+  if (result.assets.length) void loadAssets(undefined, result.assets);
+}
+
+async function loadAssets(requestedRange = assetRange.value, written?: AssetWriteResult | AssetWriteResult[]) {
   const request = ++assetRequest;
   try {
     const { dateObj } = await getCurrentDateTime();

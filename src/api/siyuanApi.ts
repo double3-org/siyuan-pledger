@@ -67,17 +67,21 @@ export async function getHPath(id: string): Promise<string> {
  * @param {string} id 文档id
  * @return {array} 文件树 id, name, path
  */
-export async function getFileTreeById(id: string): Promise<IFile[]> {
+export async function getFileTreeById(id: string, strict = false): Promise<IFile[]> {
   if (!id?.trim()) return [];
 
   const docPathResp = await getPathAndNoteId(id);
-  if (!docPathResp.notebook || !docPathResp.path) return [];
+  if (!docPathResp.notebook || !docPathResp.path) {
+    if (strict) throw new Error("无法读取资产存放文档");
+    return [];
+  }
 
   const fileTreeResp = await postSiyuanApi("/api/filetree/listDocsByPath", {
     notebook: docPathResp.notebook,
     path: docPathResp.path,
   });
   if (!fileTreeResp || fileTreeResp.code !== 0 || !Array.isArray(fileTreeResp.data?.files)) {
+    if (strict) throw new Error("无法读取资产年度文档");
     console.error("获取文件树失败:", fileTreeResp);
     return [];
   }
@@ -190,16 +194,20 @@ export async function getNotebookList(): Promise<{ id: string; name: string }[]>
  */
 export async function getTableBlockByDocId(
   id: string,
+  strict = false,
 ): Promise<{ id: string; markdown: string }> {
   if (!id?.trim()) return { id: "", markdown: "" };
 
   const sql = `SELECT id,markdown FROM blocks WHERE root_id = '${id}' AND type = 't' limit 1`;
   const resp = await executeSql(sql);
-  if (!resp || resp.code !== 0 || !Array.isArray(resp.data) || resp.data.length < 1) {
+  if (!resp || resp.code !== 0 || !Array.isArray(resp.data)) {
+    if (strict) throw new Error("无法读取年度资产表格");
     return { id: "", markdown: "" };
   }
+  if (!resp.data.length) return { id: "", markdown: "" };
   const tableBlock = resp.data[0];
   if (typeof tableBlock?.id !== "string" || typeof tableBlock?.markdown !== "string") {
+    if (strict) throw new Error("年度资产表格格式无效");
     return { id: "", markdown: "" };
   }
   return tableBlock;
@@ -326,6 +334,18 @@ export async function getPledgeAttributeRows(): Promise<PledgeAttributeRow[]> {
   }
 
   return rows;
+}
+
+/** 导入历史保存失败时，通过与账单同时写入的来源属性找回已保存记录。 */
+export async function getAiImportedPledge(sourceId: string): Promise<string | undefined> {
+  const escapedId = sourceId.replace(/'/g, "''");
+  const sql = `SELECT pledge.value FROM attributes source
+    JOIN attributes pledge ON pledge.block_id = source.block_id AND pledge.name = 'custom-pledge'
+    JOIN blocks block ON block.id = source.block_id
+    WHERE source.name = 'custom-pledger-ai-source' AND source.value = '${escapedId}' LIMIT 1`;
+  const response = await executeSql(sql);
+  if (response?.code !== 0 || !Array.isArray(response.data)) throw new Error("检查账单导入记录失败");
+  return typeof response.data[0]?.value === "string" ? response.data[0].value : undefined;
 }
 
 /**

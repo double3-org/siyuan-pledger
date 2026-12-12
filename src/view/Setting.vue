@@ -8,6 +8,9 @@
         <button type="button" :aria-current="activeSettingSection === 'bookkeeping' ? 'page' : undefined" @click="activeSettingSection = 'bookkeeping'">
           记账配置
         </button>
+        <button type="button" :aria-current="activeSettingSection === 'aiImport' ? 'page' : undefined" @click="activeSettingSection = 'aiImport'">
+          云导入
+        </button>
       </nav>
 
       <div v-if="activeSettingSection === 'asset'" class="pl-setting-panel">
@@ -97,11 +100,51 @@
         </div>
       </div>
 
+      <div v-if="activeSettingSection === 'aiImport'" class="pl-setting-panel">
+        <div class="pl-setting-row">
+          <label :for="`${storageGroupName}-feishu-document`">
+            飞书云文档链接
+            <p>填写新版飞书云文档链接（含 /docx/）</p>
+          </label>
+          <input :id="`${storageGroupName}-feishu-document`" v-model.trim="localSetting.feishuDocumentUrl" type="url"
+            autocapitalize="none" spellcheck="false" class="pl-form-input" />
+        </div>
+        <div class="pl-setting-row">
+          <label :for="`${storageGroupName}-feishu-app-id`">
+            App ID
+            <p>使用企业自建应用，并开通读取云文档权限</p>
+          </label>
+          <input :id="`${storageGroupName}-feishu-app-id`" v-model.trim="localSetting.feishuAppId" type="text"
+            autocapitalize="none" spellcheck="false" class="pl-form-input" />
+        </div>
+        <div class="pl-setting-row">
+          <label :for="`${storageGroupName}-feishu-app-secret`">
+            App Secret
+            <p>使用「清空文档」需开通编辑权限，并允许应用编辑该文档</p>
+          </label>
+          <input :id="`${storageGroupName}-feishu-app-secret`" v-model.trim="localSetting.feishuAppSecret" type="password"
+            autocomplete="off" class="pl-form-input" />
+        </div>
+        <div v-if="cleanAiImportData" class="pl-setting-row">
+          <div>
+            <strong>导入数据管理</strong>
+            <p>默认保留30天导入记录</p>
+          </div>
+          <div>
+            <button class="pl-button" type="button" :disabled="cleaning" @click="cleanImportData">
+              {{ cleaning ? '正在检查…' : '清理本地数据' }}
+            </button>
+          </div>
+        </div>
+      </div>
+
     </div>
 
     <div class="pl-setting-footer">
-      <button class="pl-button" @click="closeSetting">取消</button>
-      <button class="pl-button pl-setting-primary-button" @click="saveSettingData">保存</button>
+      <button class="pl-button" type="button" :disabled="saving" @click="closeSetting">取消</button>
+      <button class="pl-button pl-setting-primary-button" type="button" :disabled="saving" @click="saveSettingData">
+        {{ saving ? '保存中…' : '保存' }}
+      </button>
     </div>
   </div>
 </template>
@@ -113,8 +156,10 @@ const props = defineProps<{
   // 关闭设置面板
   closeSetting: () => void,
   // 保存设置
-  saveSetting: (settingData: SettingConfig) => void,
-  settingConfData: SettingConfig
+  saveSetting: (settingData: SettingConfig) => Promise<void>,
+  settingConfData: SettingConfig,
+  initialSection?: SettingSection,
+  cleanAiImportData?: () => Promise<void>,
 }>();
 
 // 初始化本地设置数据
@@ -127,12 +172,29 @@ const localSetting = ref<SettingConfig>({
   iconConfig: "[]",
   ...props.settingConfData
 });
-const activeSettingSection = ref<"asset" | "bookkeeping">("asset");
+const activeSettingSection = ref<SettingSection>(props.initialSection ?? "asset");
 const storageGroupName = useId();
+const saving = ref(false);
+const cleaning = ref(false);
+
+async function cleanImportData() {
+  cleaning.value = true;
+  try {
+    await props.cleanAiImportData?.();
+  } finally {
+    cleaning.value = false;
+  }
+}
 
 // 保存设置数据
-const saveSettingData = () => {
-  props.saveSetting(localSetting.value);
+const saveSettingData = async () => {
+  if (saving.value) return;
+  saving.value = true;
+  try {
+    await props.saveSetting(localSetting.value);
+  } finally {
+    saving.value = false;
+  }
 };
 </script>
 
@@ -185,9 +247,9 @@ const saveSettingData = () => {
 
 .pl-setting-sidebar {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 4px;
-  width: min(100%, 220px);
+  width: min(100%, 320px);
   box-sizing: border-box;
   padding: 4px;
   border-radius: 10px;

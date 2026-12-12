@@ -168,7 +168,7 @@ const addBookkeepingItem = () => {
   });
 }
 
-defineExpose({ addBookkeepingItem, updateBookkeepingRecord, deleteBookkeepingRecord });
+defineExpose({ addBookkeepingItem, updateBookkeepingRecord, deleteBookkeepingRecord, applyImportedRecords });
 
 // 编辑已有记录时更新原块，不新增一条记录
 const editBookkeepingItem = (item: TimelineRecord) => {
@@ -233,6 +233,13 @@ function upsertBillRecord(record: TimelineRecord, previousId = record.id): void 
 
 function emitRecordsChanged(): void {
   emit("records-changed", billRecords.value);
+}
+
+function applyImportedRecords(records: Parameters<typeof toTimelineRecord>[0][]) {
+  const imported = records.map((record, index) => toTimelineRecord(record, index));
+  const ids = new Set(imported.map(record => record.id));
+  billRecords.value = [...billRecords.value.filter(record => !ids.has(record.id)), ...imported].sort(sortBillRecord);
+  emitRecordsChanged();
 }
 
 async function updateBookkeepingRecord(id: string, record: BookkeepingRecord): Promise<boolean> {

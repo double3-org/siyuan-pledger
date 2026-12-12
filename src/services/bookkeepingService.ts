@@ -35,7 +35,7 @@ function createStoredBookkeepingRecord(
   blockId: string,
   documentId: string | undefined,
   createdAt: string,
-  displayTime: string,
+  displayTime: string | undefined,
 ): StoredBookkeepingRecord {
   return {
     type: record.type,
@@ -50,7 +50,7 @@ function createStoredBookkeepingRecord(
     ...(documentId ? { documentId } : {}),
     blockId,
     createdAt,
-    displayTime,
+    ...(displayTime ? { displayTime } : {}),
   };
 }
 
@@ -87,7 +87,7 @@ export async function saveBookkeepingRecord(
   record: StoredBookkeepingRecord,
   setting: SettingConfig,
   previousRecord?: StoredBookkeepingRecord,
-  options: { silent?: boolean } = {},
+  options: { silent?: boolean; aiSourceId?: string } = {},
 ): Promise<StoredBookkeepingRecord | undefined> {
   let insertedBlockId = "";
   let updatedBlockId = "";
@@ -207,10 +207,11 @@ export async function saveBookkeepingRecord(
       blockId,
       targetDocumentId,
       record.createdAt || now.iso,
-      record.displayTime || now.time,
+      record.displayTime || (options.aiSourceId ? undefined : now.time),
     );
     const isAttrSaved = await setBlockAttrs(blockId, {
       "custom-pledge": JSON.stringify(pledgeData),
+      ...(options.aiSourceId ? { "custom-pledger-ai-source": options.aiSourceId } : {}),
     });
 
     if (!isAttrSaved) {

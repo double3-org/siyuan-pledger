@@ -103,10 +103,22 @@
       </template>
     </main>
 
-    <nav class="tabbar" aria-label="功能导航">
+    <nav class="tabbar" :class="{ 'tabbar-with-ai': aiImportHistory }" aria-label="功能导航">
       <button type="button" data-page="bill" :aria-current="page === 'bill' ? 'page' : undefined" @click="switchPage('bill')">记账</button>
       <button type="button" data-page="assets" :aria-current="page === 'assets' ? 'page' : undefined" @click="switchPage('assets')">资产</button>
+      <button v-if="aiImportHistory" type="button" class="tabbar-ai" aria-label="云导入" aria-haspopup="dialog"
+        @click="showAiImport = true">
+        <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+          stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M7 18h10a4 4 0 0 0 .8-7.92 6 6 0 0 0-11.6-1.16A4.5 4.5 0 0 0 7 18Z" />
+        </svg>
+        云导入
+      </button>
     </nav>
+
+    <AiImportDialog v-if="showAiImport && aiImportHistory" :setting="settingConfData" :history="aiImportHistory" is-mobile
+      :initial-kind="page === 'assets' ? 'asset' : 'bill'" :open-setting="openSettings"
+      :on-close="() => showAiImport = false" :on-imported="applyAiImport" />
 
     <MobileSheet v-if="sheet" :title="sheetTitle" :busy="busy" @close="closeSheet">
       <form v-if="sheet === 'range'" class="pl-mobile-sheet-form" @submit.prevent="applyRange(rangeDraft)">
@@ -168,6 +180,7 @@ import { computed, nextTick, onMounted, reactive, ref } from "vue";
 import { showMessage } from "siyuan";
 import { getCurrentDateTime } from "@/api/siyuanApi";
 import BookkeepingEdit from "@/components/BookkeepingEdit.vue";
+import AiImportDialog from "@/components/AiImportDialog.vue";
 import LedgerEdit from "@/components/LedgerEdit.vue";
 import PillBars from "@/components/bi/PillBars.vue";
 import IconDisplay from "@/components/custom/IconDisplay.vue";
@@ -178,7 +191,15 @@ import { getRequiredSettingMessage } from "@/utils/pl-utils";
 import type { DateRange } from "@/types/date-range";
 import MobileSheet from "./MobileSheet.vue";
 
-const props = defineProps<{ settingConfData: SettingConfig; openBlock?: (id: string) => void }>();
+import type { AiImportHistory, AiImportResult } from "@/services/aiImportService";
+
+const props = defineProps<{
+  settingConfData: SettingConfig;
+  openBlock?: (id: string) => void;
+  openSettings?: () => void;
+  aiImportHistory?: AiImportHistory;
+}>();
+const showAiImport = ref(false);
 type Page = "bill" | "assets";
 type TimelineRecord = StoredBookkeepingRecord & { id: string };
 type AssetRow = { date: string; items: LedgerItem[]; total: number };
@@ -546,6 +567,16 @@ function applyAssetWrite(result: AssetWriteResult) {
     .concat(result.records.filter(item => inRange(item.time, assetPreset.value)));
   filteredAssets.value = filteredAssets.value.filter(item => !item.time?.startsWith(result.year))
     .concat(result.records.filter(item => inRange(item.time, ranges.assets)));
+}
+
+function applyAiImport(result: AiImportResult) {
+  if (result.bills.length) {
+    bookkeepingRevision++;
+    const imported = result.bills.map((record, index) => toTimeline(record, index));
+    const ids = new Set(imported.map(record => record.id));
+    bookkeeping.value = sortBills([...bookkeeping.value.filter(record => !ids.has(record.id)), ...imported]);
+  }
+  result.assets.forEach(applyAssetWrite);
 }
 async function persistAsset(items: LedgerItem[], deleting = false) {
   if (busy.value) return;

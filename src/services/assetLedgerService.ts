@@ -16,14 +16,14 @@ import {
   tableMD2json,
 } from "../utils/pl-utils";
 
-export type AssetWriteResult = { year: string; records: LedgerItem[] };
+export type AssetWriteResult = { year: string; records: LedgerItem[]; warning?: string };
 
 /** 按日期范围读取资产数据，桌面端和移动端共用同一套年度文档查询逻辑。 */
 export async function getAssetLedgerListByDateRange(
   setting: SettingConfig,
   rangeStartDate: string,
   rangeEndDate: string,
-  written?: AssetWriteResult,
+  written?: AssetWriteResult | AssetWriteResult[],
 ): Promise<LedgerItem[]> {
   if (getRequiredSettingMessage(setting, "asset")) return [];
 
@@ -31,11 +31,12 @@ export async function getAssetLedgerListByDateRange(
   if (!yearDocs) return [];
 
   const data: LedgerItem[] = [];
+  const writtenYears = Array.isArray(written) ? written : written ? [written] : [];
   for (let year = Number(rangeStartDate.split("-")[0]); year <= Number(rangeEndDate.split("-")[0]); year++) {
     const yearDoc = yearDocs.find(item => item.name.replace(".sy", "") === String(year));
     // 思源的 SQL 索引可能晚于写入接口更新，刚写入的年度直接使用已保存的表格。
-    const accountList = String(year) === written?.year ? written.records
-      : yearDoc ? await getLedgerListByYearDocId(yearDoc.id, setting) : [];
+    const savedYear = writtenYears.find(result => result.year === String(year));
+    const accountList = savedYear?.records ?? (yearDoc ? await getLedgerListByYearDocId(yearDoc.id, setting) : []);
     data.push(...accountList.filter(item => {
       if (!item.time) return false;
       return item.time >= rangeStartDate && item.time <= rangeEndDate;
@@ -49,11 +50,18 @@ export async function saveAssetLedger(
   setting: SettingConfig,
   yearDate: string,
   items: LedgerItem[],
+  options: { aiImport?: boolean } = {},
 ): Promise<AssetWriteResult> {
-  const yearDocumentId = await getYearDocumentId(setting.documentId, yearDate, true);
+  const yearDocumentId = await getYearDocumentId(setting.documentId, yearDate, true, options.aiImport);
   if (!yearDocumentId) throw new Error("创建年度资产文档失败");
 
-  let { id: tableBlockId, markdown: tableBlockMarkdown } = await getTableBlockByDocId(yearDocumentId);
+  let { id: tableBlockId, markdown: tableBlockMarkdown } = await getTableBlockByDocId(yearDocumentId, options.aiImport);
+  if (options.aiImport && tableBlockMarkdown.split("\n").some(line => {
+    const date = splitMarkdownTableRow(line.trim())[0];
+    return date && items.some(item => item.time === date);
+  })) {
+    throw new Error("当天已有资产登记，请修改日期");
+  }
   if (!tableBlockId) {
     tableBlockMarkdown = config2TableMDHeader(setting.config);
   }
@@ -64,8 +72,13 @@ export async function saveAssetLedger(
     : await insertTableBlock(yearDocumentId, tableBlockMarkdown);
 
   if (!tableBlockId) throw new Error("保存资产表格失败");
-  if (!(await blockDocument(yearDocumentId))) throw new Error("锁定资产文档失败");
-  return { year: yearDate, records: tableMD2json(tableBlockMarkdown, setting.config) };
+  const locked = await blockDocument(yearDocumentId);
+  if (!locked && !options.aiImport) throw new Error("锁定资产文档失败");
+  return {
+    year: yearDate,
+    records: tableMD2json(tableBlockMarkdown, setting.config),
+    ...(locked ? {} : { warning: "资产记录已写入，锁定资产文档失败" }),
+  };
 }
 
 /** 编辑已有资产记录，只替换匹配到的原始行，避免误写成新表格。 */
@@ -121,12 +134,20 @@ export async function getAssetLedgerBlockId(setting: SettingConfig, date: string
   return docId ? (await getTableBlockByDocId(docId)).id : "";
 }
 
+export async function hasAssetLedgerOnDate(setting: SettingConfig, date: string): Promise<boolean> {
+  const docId = await getYearDocumentId(setting.documentId, date.slice(0, 4), false, true);
+  if (!docId) return false;
+  const { markdown } = await getTableBlockByDocId(docId, true);
+  return markdown.split("\n").some(line => splitMarkdownTableRow(line.trim())[0] === date);
+}
+
 async function getYearDocumentId(
   rootDocumentId: string,
   year: string,
   createIfMissing: boolean,
+  strict = false,
 ): Promise<string> {
-  const fileList = await getFileTreeById(rootDocumentId);
+  const fileList = await getFileTreeById(rootDocumentId, strict);
   const yearFile = fileList.find(file => file.name === `${year}.sy` || file.name === year);
   if (yearFile) return yearFile.id;
   if (!createIfMissing) return "";

@@ -49,9 +49,11 @@
 .pl-pc-main, .pl-pc-main :deep(*) { box-sizing: border-box; }
 .pl-pc-main-left, .pl-pc-main-right { min-width: 0; min-height: 0; overflow: auto; padding: 20px 24px; }
 .pl-pc-main-left { background: var(--pl-pc-side); border-right: 1px solid var(--pl-pc-line); }
-.pl-pc-tabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; padding: 4px; margin: 12px 0 20px; border-radius: 10px; background: var(--pl-pc-tab); }
+.pl-pc-navigation { display: flex; align-items: center; gap: 8px; margin: 12px 0 20px; }
+.pl-pc-tabs { flex: 1; min-width: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)) minmax(4.35em, 1fr); gap: 4px; padding: 4px; border-radius: 10px; background: var(--pl-pc-tab); }
 .pl-pc-tabs button { min-width: 0; padding: 7px 2px; border: 0; border-radius: 7px; background: transparent; color: var(--pl-pc-muted); font: inherit; white-space: nowrap; cursor: pointer; }
 .pl-pc-tabs button[aria-current="page"] { background: var(--pl-pc-panel); color: var(--pl-pc-ink); font-weight: 600; }
+.pl-pc-ai { display: inline-flex; align-items: center; justify-content: center; gap: 4px; flex: none; min-width: 48px; min-height: 36px; padding: 0 6px; border: 0; border-radius: 8px; background: var(--pl-pc-primary-bg); color: var(--pl-pc-primary-text); font: inherit; font-weight: 600; white-space: nowrap; cursor: pointer; }
 .pl-pc-header { display: flex; justify-content: space-between; align-items: center; gap: 12px; min-height: 66px; margin-bottom: 8px; color: var(--pl-pc-muted); }
 .pl-pc-header > span { min-width: 0; }
 .pl-pc-actions { display: flex; align-items: center; gap: 12px; flex: none; }
@@ -111,6 +113,10 @@
   .pl-pc-main { grid-template-columns: 224px minmax(0, 1fr); }
   .pl-pc-header { flex-wrap: wrap; align-content: center; }
   .pl-pc-charts { grid-template-columns: minmax(0, 1fr); }
+}
+@media (min-width: 541px) and (max-width: 780px) {
+  .pl-pc-ai { min-width: 36px; }
+  .pl-pc-ai-label { display: none; }
 }
 @media (max-width: 540px) {
   .pl-pc-main { display: block; overflow: auto; }

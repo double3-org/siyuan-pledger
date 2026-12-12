@@ -288,6 +288,8 @@ strong, .num { font-variant-numeric: tabular-nums; }
   font-size: 13px;
 }
 .tabbar button[aria-current="page"] { background-color: var(--white); color: var(--ink); font-weight: 700; }
+.tabbar-with-ai { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; }
+.tabbar .tabbar-ai { display: inline-flex; align-items: center; justify-content: center; gap: 4px; min-width: 52px; background-color: var(--primary-bg); color: var(--primary-fg); font-weight: 700; white-space: nowrap; cursor: pointer; }
 
 .mobile-range-form { display: grid; grid-template-rows: minmax(0, 1fr) auto; min-height: 0; }
 .mobile-sheet-footer .text-button { padding-inline: 3px; }
