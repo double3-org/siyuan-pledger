@@ -117,6 +117,6 @@
 
 ## 致谢与许可
 
-感谢思源笔记社区，以及为 pLedger 提供基础工具和设计参考的项目。 [查看完整致谢](./THANKS.md)
+感谢思源笔记社区，以及为 pLedger 提供基础工具和设计参考的项目。 [查看完整致谢](https://github.com/double3-org/siyuan-pledger/blob/main/THANKS.md)
 
-pLedger 以 MIT 协议开源。 [查看许可证](./LICENSE)
+pLedger 以 MIT 协议开源。 [查看许可证](https://github.com/double3-org/siyuan-pledger/blob/main/LICENSE)

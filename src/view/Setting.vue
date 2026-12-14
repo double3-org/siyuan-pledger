@@ -125,6 +125,15 @@
           <input :id="`${storageGroupName}-feishu-app-secret`" v-model.trim="localSetting.feishuAppSecret" type="password"
             autocomplete="off" class="pl-form-input" />
         </div>
+        <div class="pl-setting-row">
+          <div>
+            <strong>siyuan-pledger-helper</strong>
+            <p>复制 Skill 安装说明和当前表单配置。已填写的 App ID 和 App Secret 也会复制。</p>
+          </div>
+          <div>
+            <button class="pl-button" type="button" @click="copyHelperSetup">复制 Skill 配置</button>
+          </div>
+        </div>
         <div v-if="cleanAiImportData" class="pl-setting-row">
           <div>
             <strong>导入数据管理</strong>
@@ -150,6 +159,7 @@
 </template>
 
 <script setup lang="ts">
+import { showMessage } from 'siyuan';
 import { ref, useId } from 'vue';
 
 const props = defineProps<{
@@ -176,6 +186,31 @@ const activeSettingSection = ref<SettingSection>(props.initialSection ?? "asset"
 const storageGroupName = useId();
 const saving = ref(false);
 const cleaning = ref(false);
+
+async function copyHelperSetup() {
+  const { config, bookkeepingConfig, feishuDocumentUrl, feishuAppId, feishuAppSecret } = localSetting.value;
+  const missing = '未配置，请向我确认';
+  const credentials = [
+    feishuAppId?.trim() ? `App ID：${feishuAppId.trim()}` : '',
+    feishuAppSecret?.trim() ? `App Secret：${feishuAppSecret.trim()}` : '',
+  ].filter(Boolean);
+
+  const prompt = [
+    '请帮我安装并配置 siyuan-pledger-helper Skill，用于配合思源 pLedger 插件的云导入功能。',
+    'https://github.com/double3-org/skills/tree/main/siyuan-pledger-helper',
+    `\n我的资产分类配置：\n${config?.trim() || missing}`,
+    `\n我的记账标签配置：\n${bookkeepingConfig?.trim() || missing}`,
+    `\n我的飞书云文档链接：${feishuDocumentUrl?.trim() || missing}`,
+    ...(credentials.length ? ['\n如果你需要通过飞书 API 读写文档，请使用以下凭据：', ...credentials] : []),
+  ].join('\n');
+
+  try {
+    await navigator.clipboard.writeText(prompt);
+    showMessage('Skill 配置已复制', 2000, 'info');
+  } catch {
+    showMessage('复制失败，请检查剪贴板权限后重试', 3000, 'error');
+  }
+}
 
 async function cleanImportData() {
   cleaning.value = true;
