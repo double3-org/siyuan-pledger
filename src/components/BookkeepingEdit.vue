@@ -1,79 +1,92 @@
 <template>
-  <div class="pl-bookkeeping-edit-main" @keydown="onKeydown">
-    <section class="pl-bookkeeping-hero">
-      <div class="pl-bookkeeping-type-tabs">
-        <label :class="{ active: bookkeepingType === 'expense' }">
+  <form class="pl-bookkeeping-edit-main" :class="{ 'pl-mobile-sheet-form is-sheet': sheet }"
+    @keydown="onKeydown" @submit.prevent="confirm">
+    <div class="pl-bookkeeping-fields" :class="{ 'pl-mobile-sheet-body': sheet }" :inert="busy">
+      <fieldset class="pl-bookkeeping-type-tabs">
+        <legend>收支类型</legend>
+        <label>
           <input type="radio" name="pl-bookkeeping-type" value="expense" v-model="bookkeepingType" />
-          支出
+          <span>支出</span>
         </label>
-        <label :class="{ active: bookkeepingType === 'income' }">
+        <label>
           <input type="radio" name="pl-bookkeeping-type" value="income" v-model="bookkeepingType" />
-          收入
+          <span>收入</span>
         </label>
-      </div>
+      </fieldset>
 
-      <div class="pl-bookkeeping-amount">
-        <span>{{ amountText }}</span>
-      </div>
-    </section>
-
-    <section class="pl-bookkeeping-category-panel">
-      <div class="pl-bookkeeping-category">
-        <button v-for="(item, index) in bookkeepingConfigList" :key="index" class="pl-bookkeeping-parent-tag"
-          :class="{ active: selectedParentIndex === index }" @click="selectParent(index)">
-          <IconDisplay class="pl-bookkeeping-parent-icon" :icon="item.icon" fallback="iconD3List" />
-          {{ item.name }}
-        </button>
-      </div>
-
-      <div class="pl-bookkeeping-children">
-        <button v-for="(item, index) in childConfigList" :key="index" class="pl-bookkeeping-child-tag"
-          :class="{ active: selectedChildIndex === index }" @click="selectedChildIndex = index">
-          {{ item.name }}
-        </button>
-      </div>
-    </section>
-
-    <section class="pl-bookkeeping-action-area">
-      <div class="pl-bookkeeping-calculator">
-        <div class="pl-bookkeeping-keypad">
-          <button v-for="key in keypadKeys" :key="key.value"
-            :class="[key.className, { danger: key.value === 'clear' && isEditMode }]"
-            :disabled="key.value === 'save' && !canSave" @click="handleKey(key.value)">
-            <template v-if="key.value === 'backspace'">⌫</template>
-            <template v-else-if="key.value === 'clear'">
-              <span>{{ isEditMode ? "×" : "↻" }}</span>
-              <span>{{ isEditMode ? "删除" : "再记" }}</span>
-            </template>
-            <template v-else>{{ key.label }}</template>
-          </button>
+      <div class="pl-bookkeeping-amount-field">
+        <label :for="amountId">{{ sheet ? '金额' : '金额（元）' }}</label>
+        <div v-if="!sheet" class="pl-bookkeeping-amount-tools">
+          <button v-if="calculatorOpen" type="button" class="pl-bookkeeping-secondary"
+            @click="deleteAmount">退格</button>
+          <button type="button" class="pl-bookkeeping-secondary pl-bookkeeping-calculator-toggle"
+            :aria-expanded="calculatorOpen" @click="calculatorOpen = !calculatorOpen">计算器</button>
         </div>
+        <input :id="amountId" class="pl-bookkeeping-amount" type="text" inputmode="decimal"
+          autocomplete="off" placeholder="0.00" :autofocus="!isMobile && !sheet" :value="amountText"
+          @input="updateAmount" @keydown="onAmountKeydown" />
       </div>
 
-      <button class="pl-bookkeeping-confirm" :disabled="!canSave" @click="confirm">
-        ✓ 保存记录
-      </button>
-    </section>
-
-    <section class="pl-bookkeeping-footer">
-      <div class="pl-bookkeeping-meta">
-        <DatePicker v-model="selectedDate" placement="top" />
-        <button v-if="!isRemarkOpen" class="pl-bookkeeping-remark-toggle" @click="isRemarkOpen = true">
-          添加备注
+      <div v-if="!sheet && calculatorOpen" class="pl-bookkeeping-keypad">
+        <button v-for="key in keypadKeys" :key="key.value" type="button" :class="key.className"
+          @click="handleKey(key.value)">
+          {{ key.label }}
         </button>
-        <input v-else class="pl-bookkeeping-remark" v-model="remark" placeholder="添加备注..." />
       </div>
-    </section>
-  </div>
+
+      <fieldset class="pl-bookkeeping-category">
+        <legend>一级分类</legend>
+        <div>
+          <button v-for="(item, index) in bookkeepingConfigList" :key="index" type="button"
+            :aria-pressed="selectedParentIndex === index" @click="selectParent(index)">{{ item.name }}</button>
+        </div>
+      </fieldset>
+
+      <fieldset class="pl-bookkeeping-category">
+        <legend>二级分类</legend>
+        <div>
+          <button v-for="(item, index) in childConfigList" :key="index" type="button"
+            :aria-pressed="selectedChildIndex === index" @click="selectedChildIndex = index">{{ item.name }}</button>
+        </div>
+      </fieldset>
+
+      <MobileDateField v-if="sheet" v-model="selectedDate" label="日期" field="bill" :disabled="busy" />
+      <label v-else class="pl-bookkeeping-field">日期
+        <input type="date" v-model="selectedDate" required />
+      </label>
+      <label class="pl-bookkeeping-field">备注
+        <input type="text" v-model="remark" placeholder="选填" />
+      </label>
+      <p v-if="sheet && error" class="pl-mobile-sheet-error" role="alert">{{ error }}</p>
+    </div>
+
+    <div class="pl-bookkeeping-actions" :class="{ 'pl-mobile-sheet-footer': sheet }">
+      <div v-if="isEditMode" class="pl-bookkeeping-source-actions">
+        <button type="button" class="pl-bookkeeping-secondary pl-bookkeeping-delete"
+          :class="{ 'pl-mobile-sheet-text-button pl-mobile-sheet-danger': sheet }" :disabled="busy"
+          @click="emit('deleteRecord')">删除</button>
+        <button v-if="initialRecord?.blockId && openBlock" type="button" class="pl-bookkeeping-secondary"
+          :class="{ 'pl-mobile-sheet-text-button': sheet }" :disabled="busy"
+          @click="openBlock(initialRecord.blockId)">跳转到块</button>
+      </div>
+      <button v-else-if="!sheet" type="button" class="pl-bookkeeping-secondary pl-bookkeeping-repeat"
+        :disabled="!canSave" @click="saveAgain">保存并再记</button>
+      <button type="button" class="pl-bookkeeping-secondary" :class="{ 'pl-mobile-sheet-text-button': sheet }"
+        :disabled="busy" @click="emit('close')">{{ backToDay ? '返回明细' : '取消' }}</button>
+      <button type="submit" class="pl-bookkeeping-confirm" :class="{ 'pl-mobile-sheet-primary': sheet }"
+        :disabled="!canSave || busy">
+        保存记录
+      </button>
+    </div>
+  </form>
 </template>
 
 <script setup lang="ts">
 import currency from "currency.js";
-import { computed, onMounted, ref } from 'vue';
+import { computed, onMounted, ref, useId } from 'vue';
 import { showMessage } from 'siyuan';
 import { getCurrentTime } from "@/api/siyuanApi"
-import DatePicker from "@/components/custom/DatePicker.vue";
-import IconDisplay from "@/components/custom/IconDisplay.vue";
+import MobileDateField from "@/components/custom/MobileDateField.vue"
 
 const emit = defineEmits<{
   (e: "update", value: BookkeepingRecord): void
@@ -84,8 +97,13 @@ const emit = defineEmits<{
 
 const props = defineProps<{
   confData: SettingConfig // 配置数据
-  initialRecord?: BookkeepingRecord // 编辑时传入的原记录
-  isMobile?: boolean // 是否为移动端
+  openBlock?: (id: string) => void
+  initialRecord?: BookkeepingRecord & { blockId?: string } // 编辑时传入的原记录
+  isMobile?: boolean // 兼容桌面与移动端弹窗传参
+  sheet?: boolean
+  busy?: boolean
+  backToDay?: boolean
+  error?: string
 }>();
 
 const bookkeepingType = ref<"expense" | "income">("expense");
@@ -94,61 +112,49 @@ const selectedChildIndex = ref(0);
 const amountExpression = ref("0");
 const selectedDate = ref("");
 const remark = ref("");
-const isRemarkOpen = ref(false);
+const amountId = useId();
+const calculatorOpen = ref(false);
 const isEditMode = computed(() => !!props.initialRecord);
 
-const desktopKeypadKeys = [
-  { value: "1", label: "1" },
-  { value: "2", label: "2" },
-  { value: "3", label: "3" },
-  { value: "backspace", label: "退格", className: "delete" },
-  { value: "4", label: "4" },
-  { value: "5", label: "5" },
-  { value: "6", label: "6" },
-  { value: "+", label: "+", className: "operator" },
-  { value: "-", label: "-", className: "operator" },
+const keypadKeys = [
   { value: "7", label: "7" },
   { value: "8", label: "8" },
   { value: "9", label: "9" },
-  { value: "*", label: "×", className: "operator" },
   { value: "/", label: "÷", className: "operator" },
-  { value: "clear", label: "再记", className: "clear" },
-  { value: "0", label: "0" },
-  { value: ".", label: "." },
-  { value: "=", label: "=", className: "equal" },
-];
-
-const mobileKeypadKeys = [
-  { value: "clear", label: "再记", className: "clear" },
-  { value: "backspace", label: "退格", className: "delete" },
-  { value: "/", label: "÷", className: "operator" },
-  { value: "7", label: "7" },
-  { value: "8", label: "8" },
-  { value: "9", label: "9" },
-  { value: "*", label: "×", className: "operator" },
   { value: "4", label: "4" },
   { value: "5", label: "5" },
   { value: "6", label: "6" },
-  { value: "-", label: "-", className: "operator" },
+  { value: "*", label: "×", className: "operator" },
   { value: "1", label: "1" },
   { value: "2", label: "2" },
   { value: "3", label: "3" },
-  { value: "+", label: "+", className: "operator" },
-  { value: "=", label: "=", className: "equal" },
+  { value: "-", label: "−", className: "operator" },
   { value: "0", label: "0" },
   { value: ".", label: "." },
-  { value: "save", label: "保存", className: "save" },
+  { value: "=", label: "=", className: "equal" },
+  { value: "+", label: "+", className: "operator" },
 ];
-const keypadKeys = computed(() => props.isMobile ? mobileKeypadKeys : desktopKeypadKeys);
 
 // 记账配置分类
 const bookkeepingConfigList = computed<LedgerItem[]>(() => {
+  let categories: LedgerItem[] = [];
   try {
     const config = JSON.parse(props.confData.bookkeepingConfig || "[]");
-    return Array.isArray(config) ? config : [];
+    if (Array.isArray(config)) categories = config;
   } catch {
-    return [];
+    // 配置无法读取时，仍保留历史记录所用的分类。
   }
+
+  const record = props.initialRecord;
+  if (!record) return categories;
+
+  // 已停用的分类只补到当前表单，避免修改金额时连带改掉分类。
+  const parent = categories.find(item => item.name === record.parentName);
+  const child = { name: record.childName, amount: 0 };
+  if (!parent) return [...categories, { name: record.parentName, amount: 0, children: [child] }];
+  const children = parent.children ?? [];
+  if (children.some(item => item.name === record.childName)) return categories;
+  return categories.map(item => item === parent ? { ...item, children: [...children, child] } : item);
 });
 
 const childConfigList = computed<LedgerItem[]>(() => {
@@ -219,8 +225,19 @@ const currentAmount = computed(() => {
   }
 });
 
-const amountText = computed(() => amountExpression.value.replace(/\*/g, "×").replace(/\//g, "÷"));
-const canSave = computed(() => currentAmount.value > 0);
+const amountText = computed(() => amountExpression.value === "0" ? "" : amountExpression.value.replace(/\*/g, "×").replace(/\//g, "÷"));
+const canSave = computed(() => currentAmount.value > 0 && !!selectedDate.value && !!childConfigList.value[selectedChildIndex.value]);
+
+function updateAmount(event: Event) {
+  const input = event.target as HTMLInputElement;
+  amountExpression.value = input.value.replace(/×/g, "*").replace(/÷/g, "/").replace(/−/g, "-").replace(/[\s,]/g, "") || "0";
+}
+
+function onAmountKeydown(event: KeyboardEvent) {
+  if (event.key !== "=") return;
+  event.preventDefault();
+  calculate();
+}
 
 const selectParent = (index: number) => {
   selectedParentIndex.value = index;
@@ -232,7 +249,6 @@ function initFormByRecord(record: BookkeepingRecord): void {
   selectedDate.value = record.date;
   amountExpression.value = formatAmount(record.amount);
   remark.value = record.remark || "";
-  isRemarkOpen.value = !!record.remark;
 
   const parentIndex = bookkeepingConfigList.value.findIndex(item => item.name === record.parentName);
   if (parentIndex >= 0) {
@@ -263,23 +279,6 @@ const handleKey = (key: string) => {
     return;
   }
 
-  if (key === "backspace") {
-    deleteAmount();
-    return;
-  }
-
-  if (key === "save") {
-    confirm();
-    return;
-  }
-
-  if (key === "clear") {
-    if (isEditMode.value) {
-      emit("deleteRecord");
-      return;
-    }
-    saveAgain();
-  }
 }
 
 const inputNumber = (value: string) => {
@@ -313,6 +312,7 @@ const deleteAmount = () => {
 }
 
 const confirm = () => {
+  if (props.busy) return;
   const data = getBookkeepingRecord();
   if (!data) return;
 
@@ -341,6 +341,11 @@ function getBookkeepingRecord(): BookkeepingRecord | undefined {
     return;
   }
 
+  if (!selectedDate.value) {
+    showMessage("请选择日期", 2000, "info");
+    return;
+  }
+
   return {
     type: bookkeepingType.value,
     date: selectedDate.value,
@@ -354,10 +359,11 @@ function getBookkeepingRecord(): BookkeepingRecord | undefined {
 function resetForm() {
   amountExpression.value = "0";
   remark.value = "";
-  isRemarkOpen.value = false;
 }
 
 const onKeydown = (event: KeyboardEvent) => {
+  // 移动弹层统一处理退出，桌面计算器继续使用原有快捷键。
+  if (props.sheet) return;
   const target = event.target as HTMLElement | null;
   if (target?.tagName === "INPUT" || target?.tagName === "TEXTAREA") {
     if (event.key === "Escape") emit("close");
@@ -376,7 +382,7 @@ const onKeydown = (event: KeyboardEvent) => {
     return;
   }
 
-  if (event.key === "Enter") {
+  if (event.key === "Enter" && target?.tagName !== "BUTTON") {
     event.preventDefault();
     confirm();
     return;
@@ -408,407 +414,4 @@ function formatAmount(value: number): string {
 }
 </script>
 
-<style scoped lang="css">
-.pl-bookkeeping-edit-main {
-  display: grid;
-  grid-template-rows: auto auto minmax(0, 1fr) auto;
-  gap: 0.8rem;
-  padding: 0.6rem 1.2rem;
-  color: var(--pl-color-text);
-  background-color: var(--pl-color-background);
-  height: calc(100% - 1.2rem);
-  border-radius: 0 0 14px 14px;
-}
-
-.pl-bookkeeping-hero {
-  display: grid;
-  grid-template-columns: 10rem minmax(0, 1fr);
-  align-items: center;
-  gap: 1rem;
-}
-
-.pl-bookkeeping-type-tabs {
-  display: flex;
-  height: 33px;
-  overflow: hidden;
-  padding: 0.25rem;
-  background-color: var(--pl-color-surface);
-  border-radius: 10px;
-}
-
-.pl-bookkeeping-type-tabs input {
-  display: none;
-}
-
-.pl-bookkeeping-type-tabs label {
-  flex: 1;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  color: var(--pl-color-text-secondary);
-  border-radius: 8px;
-  cursor: pointer;
-  font-size: 1rem;
-  font-weight: 600;
-}
-
-.pl-bookkeeping-type-tabs label:has(input[value="expense"]:checked) {
-  color: var(--b3-theme-on-primary, #fff);
-  background-color: var(--pl-color-error);
-}
-
-.pl-bookkeeping-type-tabs label:has(input[value="income"]:checked) {
-  color: var(--b3-theme-on-primary, #fff);
-  background-color: var(--pl-color-success);
-}
-
-.pl-bookkeeping-amount {
-  display: flex;
-  align-items: center;
-  justify-content: end;
-  height: 50px;
-  min-width: 0;
-  padding: 0 1.25rem;
-  color: var(--pl-color-text);
-  background-color: var(--pl-color-surface-light);
-  border: 1px solid var(--pl-color-border);
-  border-radius: 12px;
-  font-size: 2rem;
-  font-weight: 600;
-  word-break: break-all;
-}
-
-.pl-bookkeeping-category-panel {
-  display: grid;
-  gap: 0.2rem;
-  padding: 0 0.25rem;
-}
-
-.pl-bookkeeping-category {
-  display: flex;
-  gap: 0.5rem;
-  overflow-x: auto;
-  padding-bottom: 0.3rem;
-  margin-bottom: 0.4rem;
-}
-
-.pl-bookkeeping-children {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
-}
-
-.pl-bookkeeping-parent-tag,
-.pl-bookkeeping-child-tag {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.5rem;
-  height: 33px;
-  border: 0;
-  border-radius: 10px;
-  cursor: pointer;
-  font-size: 1rem;
-  font-weight: 500;
-  white-space: nowrap;
-}
-
-.pl-bookkeeping-parent-tag {
-  flex-shrink: 0;
-  padding: 0 12px;
-  color: var(--pl-color-primary);
-  background-color: var(--pl-color-primary-light);
-  font-size: 0.875rem;
-}
-
-.pl-bookkeeping-parent-icon {
-  width: 1rem;
-  height: 1rem;
-  font-size: 1rem;
-}
-
-.pl-bookkeeping-parent-tag.active {
-  color: var(--b3-theme-on-primary, #fff);
-  background-color: var(--pl-color-primary);
-}
-
-.pl-bookkeeping-child-tag {
-  height: 33px;
-  padding: 0 20px;
-  color: var(--pl-color-text);
-  background-color: var(--pl-color-surface);
-  font-size: 0.875rem;
-}
-
-.pl-bookkeeping-child-tag:hover {
-  background-color: var(--pl-color-primary-light);
-}
-
-.pl-bookkeeping-child-tag.active {
-  color: var(--b3-theme-on-primary, #fff);
-  background-color: var(--pl-color-primary);
-}
-
-.pl-bookkeeping-action-area {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 8rem;
-  gap: 0.75rem;
-  align-items: stretch;
-  min-height: 0;
-}
-
-.pl-bookkeeping-calculator {
-  display: flex;
-  padding: 1rem;
-  background-color: var(--pl-color-surface);
-  border: 1px solid var(--pl-color-border);
-  border-radius: 12px;
-  min-height: 0;
-}
-
-.pl-bookkeeping-keypad {
-  flex: 1;
-  display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-  grid-template-rows: repeat(4, minmax(0, 1fr));
-  gap: 1rem 2rem;
-  min-height: 0;
-}
-
-.pl-bookkeeping-keypad button {
-  min-height: 0;
-  color: var(--b3-theme-on-primary, #fff);
-  background-color: #2b2b2b;
-  border: 0;
-  border-radius: 12px;
-  cursor: pointer;
-  font-size: 30px;
-  font-weight: 600;
-}
-
-.pl-bookkeeping-keypad button:hover {
-  background-color: #3a3a3a;
-}
-
-.pl-bookkeeping-keypad button:active {
-  background-color: #4a4a4a;
-}
-
-.pl-bookkeeping-keypad button.delete {
-  grid-column: span 2 / span 2;
-  background-color: #374151;
-}
-
-.pl-bookkeeping-keypad button.operator {
-  background-color: #3b4252;
-}
-
-.pl-bookkeeping-keypad button.clear {
-  display: grid;
-  place-items: center;
-  font-size: 0.9rem;
-}
-
-.pl-bookkeeping-keypad button.clear.danger {
-  background-color: var(--pl-color-error);
-}
-
-.pl-bookkeeping-keypad button.equal {
-  grid-column: span 2 / span 2;
-  background-color: var(--pl-color-primary);
-  font-size: 32px;
-}
-
-.pl-bookkeeping-footer {
-  display: block;
-}
-
-.pl-bookkeeping-meta {
-  display: grid;
-  grid-template-columns: 7rem minmax(0, 1fr);
-  align-items: center;
-  gap: 1rem;
-}
-
-.pl-bookkeeping-remark-toggle,
-.pl-bookkeeping-remark {
-  min-width: 0;
-  height: 36px;
-  color: var(--pl-color-text-secondary);
-  background-color: var(--pl-color-surface);
-  border: 1px solid var(--pl-color-border);
-  border-radius: 10px;
-  outline: none;
-  font-size: 0.875rem;
-}
-
-.pl-bookkeeping-remark-toggle {
-  text-align: left;
-  padding: 0 0.75rem;
-  cursor: pointer;
-}
-
-.pl-bookkeeping-remark {
-  padding: 0 0.75rem;
-}
-
-.pl-bookkeeping-confirm {
-  width: 100%;
-  height: 100%;
-  min-height: 72px;
-  color: var(--b3-theme-on-primary, #fff);
-  background-color: var(--pl-color-success);
-  border: 0;
-  border-radius: 12px;
-  cursor: pointer;
-  font-size: 1rem;
-  font-weight: 600;
-}
-
-.pl-bookkeeping-confirm:hover {
-  background-color: #15803d;
-}
-
-.pl-bookkeeping-confirm:disabled {
-  cursor: not-allowed;
-  opacity: 0.45;
-}
-
-@media (max-width: 768px) {
-  .pl-bookkeeping-edit-main {
-    height: 100%;
-    min-height: 100%;
-    display: flex;
-    flex-direction: column;
-    gap: 0.75rem;
-    padding: 1rem;
-    overflow-x: hidden;
-    overflow-y: auto;
-    border-radius: 0;
-    box-sizing: border-box;
-  }
-
-  .pl-bookkeeping-hero {
-    grid-template-columns: 1fr;
-    gap: 0.75rem;
-  }
-
-  .pl-bookkeeping-type-tabs {
-    height: 2.55rem;
-    padding: 0.25rem;
-    border-radius: 0.5rem;
-  }
-
-  .pl-bookkeeping-type-tabs label {
-    border-radius: 0.4rem;
-    font-size: 0.95rem;
-  }
-
-  .pl-bookkeeping-amount {
-    height: 4rem;
-    justify-content: end;
-    padding: 0 1rem;
-    border-radius: 0.5rem;
-    font-size: 2.4rem;
-    line-height: 1;
-  }
-
-  .pl-bookkeeping-category-panel {
-    gap: 0.55rem;
-    padding: 0;
-  }
-
-  .pl-bookkeeping-category {
-    gap: 0.5rem;
-    padding-bottom: 0.35rem;
-  }
-
-  .pl-bookkeeping-children {
-    gap: 0.45rem;
-  }
-
-  .pl-bookkeeping-parent-tag,
-  .pl-bookkeeping-child-tag {
-    height: 2rem;
-    min-width: 0;
-    border-radius: 0.45rem;
-    font-size: 0.85rem;
-  }
-
-  .pl-bookkeeping-parent-tag {
-    padding: 0 0.6rem;
-  }
-
-  .pl-bookkeeping-child-tag {
-    min-width: 3.8rem;
-    padding: 0 0.55rem;
-  }
-
-  .pl-bookkeeping-action-area {
-    grid-template-columns: 1fr;
-    gap: 0.75rem;
-    align-items: start;
-    min-height: auto;
-  }
-
-  .pl-bookkeeping-calculator {
-    padding: 0.75rem;
-    border-radius: 0.5rem;
-  }
-
-  .pl-bookkeeping-keypad {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    grid-template-rows: none;
-    grid-auto-rows: 3.25rem;
-    gap: 0.55rem;
-    min-height: auto;
-  }
-
-  .pl-bookkeeping-keypad button {
-    min-height: 3.25rem;
-    border-radius: 0.5rem;
-    font-size: 1.35rem;
-    line-height: 1;
-  }
-
-  .pl-bookkeeping-keypad button.delete,
-  .pl-bookkeeping-keypad button.equal {
-    grid-column: span 1 / span 1;
-  }
-
-  .pl-bookkeeping-keypad button.clear {
-    grid-column: span 2 / span 2;
-  }
-
-  .pl-bookkeeping-keypad button.clear {
-    font-size: 0.85rem;
-  }
-
-  .pl-bookkeeping-keypad button.save {
-    background-color: var(--pl-color-success);
-    font-size: 0.95rem;
-  }
-
-  .pl-bookkeeping-confirm {
-    display: none;
-  }
-
-  .pl-bookkeeping-meta {
-    grid-template-columns: 1fr;
-    gap: 0.75rem;
-  }
-
-  .pl-bookkeeping-meta :deep(.pl-datepicker),
-  .pl-bookkeeping-meta :deep(.pl-datepicker .pl-button),
-  .pl-bookkeeping-remark-toggle,
-  .pl-bookkeeping-remark {
-    width: 100%;
-  }
-
-  .pl-bookkeeping-remark-toggle,
-  .pl-bookkeeping-remark {
-    height: 3rem;
-    border-radius: 0.5rem;
-  }
-}
-</style>
+<style scoped lang="css" src="./bookkeeping-edit.css"></style>

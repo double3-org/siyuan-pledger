@@ -1,0 +1,264 @@
+
+.pl-bookkeeping-edit-main {
+  display: grid;
+  align-content: start;
+  gap: 14px;
+  box-sizing: border-box;
+  padding: 8px 24px 24px;
+  min-width: 0;
+  color: var(--pl-color-text);
+  font-size: 14px;
+}
+
+.pl-bookkeeping-fields:not(.pl-mobile-sheet-body) { display: contents; }
+
+.pl-bookkeeping-type-tabs,
+.pl-bookkeeping-category {
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+  border: 0;
+}
+
+.pl-bookkeeping-type-tabs {
+  display: flex;
+  gap: 6px;
+  margin-bottom: 2px;
+}
+
+.pl-bookkeeping-type-tabs legend,
+.pl-bookkeeping-category legend {
+  margin-bottom: 6px;
+  padding: 0;
+}
+
+.pl-bookkeeping-type-tabs label {
+  position: relative;
+  flex: 1;
+}
+
+.pl-bookkeeping-type-tabs input {
+  position: absolute;
+  opacity: 0;
+}
+
+.pl-bookkeeping-type-tabs span {
+  display: block;
+  padding: 8px;
+  border-radius: 8px;
+  background: var(--pl-color-surface, #f0efef);
+  text-align: center;
+  cursor: pointer;
+}
+
+.pl-bookkeeping-type-tabs input:checked + span,
+.pl-bookkeeping-category button[aria-pressed="true"] {
+  color: var(--pl-editor-accent-text, #9b3c22);
+  background: var(--pl-editor-accent-surface, #fff0e9);
+}
+
+.pl-bookkeeping-type-tabs input:checked + span {
+  font-weight: 600;
+  box-shadow: inset 0 0 0 1px var(--pl-editor-accent-border, #f3c6b7);
+}
+
+.pl-bookkeeping-type-tabs input:focus-visible + span {
+  outline: 2px solid var(--pl-color-text);
+}
+
+.pl-bookkeeping-amount-field {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 5px;
+}
+
+.pl-bookkeeping-amount-field input {
+  grid-column: 1 / -1;
+}
+
+.pl-bookkeeping-field {
+  display: grid;
+  gap: 5px;
+}
+
+.pl-bookkeeping-field input,
+.pl-bookkeeping-amount {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  padding: 9px;
+  border: 1px solid var(--pl-color-border, #dddfe3);
+  border-radius: 7px;
+  background: var(--pl-color-background);
+  color: inherit;
+  font: inherit;
+}
+
+.pl-bookkeeping-amount {
+  background: var(--pl-color-surface-light, #f7f6f5);
+  font-size: 26px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.pl-bookkeeping-field input::placeholder,
+.pl-bookkeeping-amount::placeholder {
+  color: var(--pl-color-text-secondary, #626a78);
+  opacity: 1;
+}
+
+.pl-bookkeeping-category > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.pl-bookkeeping-category button,
+.pl-bookkeeping-keypad button {
+  padding: 6px 10px;
+  border: 1px solid var(--pl-color-border, #e1e2e5);
+  border-radius: 8px;
+  background: var(--pl-color-surface-light, #f7f6f5);
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.pl-bookkeeping-category button[aria-pressed="true"] {
+  border-color: var(--pl-editor-accent-border, #f3c6b7);
+}
+
+.pl-bookkeeping-keypad {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.pl-bookkeeping-keypad button.operator {
+  background: var(--pl-color-surface);
+}
+
+.pl-bookkeeping-keypad button.equal {
+  color: var(--pl-editor-accent-text, #9b3c22);
+  background: var(--pl-editor-accent-surface, #fff0e9);
+  border-color: var(--pl-editor-accent-border, #f3c6b7);
+}
+
+.pl-bookkeeping-actions {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 14px;
+  margin-top: 4px;
+}
+
+.pl-bookkeeping-secondary,
+.pl-bookkeeping-confirm {
+  padding: 6px 0;
+  border: 0;
+  background: transparent;
+  color: var(--pl-color-text-secondary);
+  font: inherit;
+  cursor: pointer;
+}
+
+.pl-bookkeeping-amount-tools {
+  display: flex;
+  gap: 12px;
+}
+
+.pl-bookkeeping-amount-tools button {
+  padding: 0;
+  font-size: 12px;
+}
+
+.pl-bookkeeping-source-actions {
+  display: flex;
+  gap: 14px;
+  margin-right: auto;
+}
+
+.pl-bookkeeping-repeat {
+  margin-right: auto;
+}
+
+.pl-bookkeeping-delete {
+  color: var(--pl-color-error);
+}
+
+.pl-bookkeeping-confirm {
+  padding: 11px 17px;
+  border-radius: 8px;
+  background: var(--pl-editor-action, #1d2026);
+  color: var(--pl-editor-action-text, #fff);
+  font-weight: 700;
+}
+
+.pl-bookkeeping-confirm:disabled,
+.pl-bookkeeping-repeat:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+@media (max-width: 768px) {
+  .pl-bookkeeping-edit-main {
+    max-height: 100%;
+    overflow: auto;
+    padding: 8px 16px 16px;
+  }
+
+  .pl-bookkeeping-field input {
+    font-size: 16px;
+  }
+}
+
+.is-sheet fieldset { margin: 0; }
+
+.is-sheet legend { margin-bottom: 5px; }
+
+.is-sheet .pl-bookkeeping-type-tabs label { flex: none; }
+
+.is-sheet .pl-bookkeeping-type-tabs span,
+.is-sheet .pl-bookkeeping-category button {
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 40px;
+  padding: 7px 12px;
+  border: 1px solid transparent;
+  border-radius: 99px;
+  background: var(--soft, #f1f0ef);
+  color: inherit;
+}
+
+.is-sheet .pl-bookkeeping-type-tabs input:checked + span,
+.is-sheet .pl-bookkeeping-category button[aria-pressed="true"] {
+  border-color: var(--pl-editor-accent-border, #f3c6b7);
+  background: var(--warm, #fff0e9);
+  color: var(--accent-text, #9b3c22);
+  box-shadow: none;
+  font-weight: 650;
+}
+
+.is-sheet .pl-bookkeeping-field,
+.is-sheet .pl-bookkeeping-amount-field { gap: 4px; }
+
+.is-sheet .pl-bookkeeping-field input,
+.is-sheet .pl-bookkeeping-amount {
+  min-height: 44px;
+  padding: 7px 9px;
+  border-color: var(--field-border, #d9dbe0);
+  border-radius: 8px;
+  background: var(--white, #fff);
+  font-size: 16px;
+}
+
+.is-sheet .pl-bookkeeping-amount {
+  background: var(--soft, #f1f0ef);
+  font-size: 24px;
+}
+
+.is-sheet .pl-bookkeeping-source-actions { gap: 8px; margin-inline-end: 0; }

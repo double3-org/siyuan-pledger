@@ -1,15 +1,15 @@
 <template>
   <div class="pl-setting-main">
     <div class="pl-setting-body">
-      <nav class="pl-setting-sidebar">
-        <button :class="{ active: activeSettingSection === 'asset' }" @click="activeSettingSection = 'asset'">
+      <nav class="pl-setting-sidebar" aria-label="设置分类">
+        <button type="button" :aria-current="activeSettingSection === 'asset' ? 'page' : undefined" @click="activeSettingSection = 'asset'">
           资产配置
         </button>
-        <button :class="{ active: activeSettingSection === 'bookkeeping' }" @click="activeSettingSection = 'bookkeeping'">
+        <button type="button" :aria-current="activeSettingSection === 'bookkeeping' ? 'page' : undefined" @click="activeSettingSection = 'bookkeeping'">
           记账配置
         </button>
-        <button :class="{ active: activeSettingSection === 'icon' }" @click="activeSettingSection = 'icon'">
-          图标配置
+        <button type="button" :aria-current="activeSettingSection === 'aiImport' ? 'page' : undefined" @click="activeSettingSection = 'aiImport'">
+          云导入
         </button>
       </nav>
 
@@ -19,7 +19,7 @@
             数据存放位置
             <p>请复制文档id到此处, 请不要频繁调整该配置</p>
           </label>
-          <input type="text" v-model="localSetting.documentId" placeholder="文档id" class="pl-form-input" />
+          <input type="text" v-model="localSetting.documentId" aria-label="资产数据存放位置" placeholder="文档 ID" class="pl-form-input" />
         </div>
 
         <div class="pl-setting-row">
@@ -27,7 +27,7 @@
             目标金额
             <p>请填写目标金额，默认100W</p>
           </label>
-          <input type="text" v-model="localSetting.planNum" placeholder="目标金额" class="pl-form-input" />
+          <input type="text" inputmode="decimal" v-model="localSetting.planNum" aria-label="目标金额" placeholder="目标金额" class="pl-form-input" />
         </div>
 
         <div class="pl-setting-row pl-setting-row-top">
@@ -37,14 +37,14 @@
             <pre class="overflow-x-auto">
 <code>[{
   "name": "支付宝",
-  "icon": "iconAlipayIcon", // or "💵"
+  "icon": "iconAlipayIcon",
   "children": [
     { "name": "余额宝" },
     { "name": "定期" }
   ]
 }]</code></pre>
           </label>
-          <textarea v-model="localSetting.config" type="text" placeholder="请填入配置" class="pl-form-textarea" />
+          <textarea v-model="localSetting.config" aria-label="资产分类配置" placeholder="请填入配置" class="pl-form-textarea" />
         </div>
       </div>
 
@@ -54,7 +54,7 @@
             数据存放位置
             <p>集中存放请填写文档 ID；按日期存放请填写笔记本 ID</p>
           </label>
-          <input type="text" v-model="localSetting.bookkeepingDocumentId" placeholder="记账数据存放位置" class="pl-form-input" />
+          <input type="text" v-model="localSetting.bookkeepingDocumentId" aria-label="记账数据存放位置" placeholder="文档或笔记本 ID" class="pl-form-input" />
         </div>
 
         <div class="pl-setting-row">
@@ -67,10 +67,10 @@
               <span class="pl-setting-help">- 按日期存放: 会按日记配置按天存放记账数据</span>
             </p>
           </label>
-          <select v-model="localSetting.bookkeepingStorageMode" class="pl-form-input">
-            <option value="central">集中存放</option>
-            <option value="date">按日期存放</option>
-          </select>
+          <div class="pl-setting-options" role="group" aria-label="存放方式">
+            <label><input type="radio" v-model="localSetting.bookkeepingStorageMode" value="central" :name="storageGroupName"><span>集中存放</span></label>
+            <label><input type="radio" v-model="localSetting.bookkeepingStorageMode" value="date" :name="storageGroupName"><span>按日期存放</span></label>
+          </div>
         </div>
 
         <div class="pl-setting-row">
@@ -78,7 +78,7 @@
             每月预算
             <p>用于后续记账统计，默认 3000 每月</p>
           </label>
-          <input type="text" v-model="localSetting.bookkeepingMonthlyBudget" placeholder="每月预算" class="pl-form-input" />
+          <input type="text" inputmode="decimal" v-model="localSetting.bookkeepingMonthlyBudget" aria-label="每月预算" placeholder="每月预算" class="pl-form-input" />
         </div>
 
         <div class="pl-setting-row pl-setting-row-top">
@@ -96,44 +96,53 @@
   ]
 }]</code></pre>
           </label>
-          <textarea v-model="localSetting.bookkeepingConfig" type="text" placeholder="请填入记账配置" class="pl-form-textarea" />
+          <textarea v-model="localSetting.bookkeepingConfig" aria-label="记账标签配置" placeholder="请填入记账配置" class="pl-form-textarea" />
         </div>
       </div>
 
-      <div v-if="activeSettingSection === 'icon'" class="pl-setting-panel">
-        <div class="pl-setting-row pl-setting-row-top">
-          <label>
-            新增图标
-            <p>粘贴完整的 symbol 标签，系统会自动解析图标名称和预览</p>
+      <div v-if="activeSettingSection === 'aiImport'" class="pl-setting-panel">
+        <div class="pl-setting-row">
+          <label :for="`${storageGroupName}-feishu-document`">
+            飞书云文档链接
+            <p>填写新版飞书云文档链接（含 /docx/）</p>
           </label>
-          <div class="pl-icon-editor">
-            <textarea v-model="newIconSymbol" type="text" placeholder="<symbol id=&quot;iconExample&quot; viewBox=&quot;0 0 1024 1024&quot;>...</symbol>" class="pl-form-textarea" />
-            <div class="pl-icon-editor-footer">
-              <div v-if="parsedIcon" class="pl-icon-preview-card">
-                <span class="pl-icon-preview" v-html="getIconPreview(parsedIcon.symbol)"></span>
-                <code>{{ parsedIcon.name }}</code>
-              </div>
-              <span v-else-if="newIconSymbol" class="pl-icon-error">{{ iconError }}</span>
-              <button class="pl-button" :disabled="!parsedIcon" @click="addIcon">添加图标</button>
-            </div>
+          <input :id="`${storageGroupName}-feishu-document`" v-model.trim="localSetting.feishuDocumentUrl" type="url"
+            autocapitalize="none" spellcheck="false" class="pl-form-input" />
+        </div>
+        <div class="pl-setting-row">
+          <label :for="`${storageGroupName}-feishu-app-id`">
+            App ID
+            <p>使用企业自建应用，并开通读取云文档权限</p>
+          </label>
+          <input :id="`${storageGroupName}-feishu-app-id`" v-model.trim="localSetting.feishuAppId" type="text"
+            autocapitalize="none" spellcheck="false" class="pl-form-input" />
+        </div>
+        <div class="pl-setting-row">
+          <label :for="`${storageGroupName}-feishu-app-secret`">
+            App Secret
+            <p>使用「清空文档」需开通编辑权限，并允许应用编辑该文档</p>
+          </label>
+          <input :id="`${storageGroupName}-feishu-app-secret`" v-model.trim="localSetting.feishuAppSecret" type="password"
+            autocomplete="off" class="pl-form-input" />
+        </div>
+        <div class="pl-setting-row">
+          <div>
+            <strong>siyuan-pledger-helper</strong>
+            <p>复制 Skill 安装说明和当前表单配置。已填写的 App ID 和 App Secret 也会复制。</p>
+          </div>
+          <div>
+            <button class="pl-button" type="button" @click="copyHelperSetup">复制 Skill 配置</button>
           </div>
         </div>
-
-        <div class="pl-setting-row pl-setting-row-top">
-          <label>
-            已有图标
-            <p>用户维护的图标</p>
-          </label>
-          <div class="pl-icon-list">
-            <div v-if="!iconList.length" class="pl-icon-empty">暂无自定义图标</div>
-            <div v-for="item in iconList" :key="item.name" class="pl-icon-item">
-              <span class="pl-icon-preview" v-html="getIconPreview(item.symbol)"></span>
-              <div class="pl-icon-info">
-                <strong>{{ item.name }}</strong>
-                <p>{{ getSymbolViewBox(item.symbol) }}</p>
-              </div>
-              <button class="pl-button" @click="removeIcon(item.name)">删除</button>
-            </div>
+        <div v-if="cleanAiImportData" class="pl-setting-row">
+          <div>
+            <strong>导入数据管理</strong>
+            <p>默认保留30天导入记录</p>
+          </div>
+          <div>
+            <button class="pl-button" type="button" :disabled="cleaning" @click="cleanImportData">
+              {{ cleaning ? '正在检查…' : '清理本地数据' }}
+            </button>
           </div>
         </div>
       </div>
@@ -141,26 +150,27 @@
     </div>
 
     <div class="pl-setting-footer">
-      <button class="pl-button" @click="closeSetting">取消</button>
-      <button class="pl-button pl-setting-primary-button" @click="saveSettingData">保存</button>
+      <button class="pl-button" type="button" :disabled="saving" @click="closeSetting">取消</button>
+      <button class="pl-button pl-setting-primary-button" type="button" :disabled="saving" @click="saveSettingData">
+        {{ saving ? '保存中…' : '保存' }}
+      </button>
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
-import { computed, ref } from 'vue';
-import { defaultIconSymbols } from '@/config/defaultIcons';
-import { sanitizeSvgSymbol } from '@/utils/pl-utils';
+import { showMessage } from 'siyuan';
+import { ref, useId } from 'vue';
 
 const props = defineProps<{
   // 关闭设置面板
   closeSetting: () => void,
   // 保存设置
-  saveSetting: (settingData: SettingConfig) => void,
-  settingConfData: SettingConfig
+  saveSetting: (settingData: SettingConfig) => Promise<void>,
+  settingConfData: SettingConfig,
+  initialSection?: SettingSection,
+  cleanAiImportData?: () => Promise<void>,
 }>();
-
-const defaultIconNames = new Set(defaultIconSymbols.map(getSymbolName).filter(Boolean));
 
 // 初始化本地设置数据
 const localSetting = ref<SettingConfig>({
@@ -168,311 +178,259 @@ const localSetting = ref<SettingConfig>({
   bookkeepingStorageMode: "",
   bookkeepingMonthlyBudget: "3000",
   bookkeepingConfig: "",
+  // 旧设置中的图标仍可供现有分类引用，保存时随其他设置原样带回。
   iconConfig: "[]",
   ...props.settingConfData
 });
-const activeSettingSection = ref<"asset" | "bookkeeping" | "icon">("asset");
-const iconList = ref<IconConfigItem[]>(parseIconConfig(localSetting.value.iconConfig));
-const newIconSymbol = ref("");
-const parsedIcon = computed(() => parseIconSymbol(newIconSymbol.value));
-const iconError = computed(() => {
-  if (!newIconSymbol.value.trim()) return "";
-  if (!newIconSymbol.value.includes("<symbol")) return "请粘贴完整的 symbol 标签";
-  if (!getSymbolName(newIconSymbol.value)) return "没有解析到 symbol 的 id";
-  if (!getSymbolName(newIconSymbol.value).startsWith("icon")) return "图标 id 需要以 icon 开头";
-  if (defaultIconNames.has(getSymbolName(newIconSymbol.value))) return "该图标是内置默认图标，不需要重复维护";
-  return "图标内容无法解析";
-});
+const activeSettingSection = ref<SettingSection>(props.initialSection ?? "asset");
+const storageGroupName = useId();
+const saving = ref(false);
+const cleaning = ref(false);
+
+async function copyHelperSetup() {
+  const { config, bookkeepingConfig, feishuDocumentUrl, feishuAppId, feishuAppSecret } = localSetting.value;
+  const missing = '未配置，请向我确认';
+  const credentials = [
+    feishuAppId?.trim() ? `App ID：${feishuAppId.trim()}` : '',
+    feishuAppSecret?.trim() ? `App Secret：${feishuAppSecret.trim()}` : '',
+  ].filter(Boolean);
+
+  const prompt = [
+    '请帮我安装并配置 siyuan-pledger-helper Skill，用于配合思源 pLedger 插件的云导入功能。',
+    'https://github.com/double3-org/skills/tree/main/siyuan-pledger-helper',
+    `\n我的资产分类配置：\n${config?.trim() || missing}`,
+    `\n我的记账标签配置：\n${bookkeepingConfig?.trim() || missing}`,
+    `\n我的飞书云文档链接：${feishuDocumentUrl?.trim() || missing}`,
+    ...(credentials.length ? ['\n如果你需要通过飞书 API 读写文档，请使用以下凭据：', ...credentials] : []),
+  ].join('\n');
+
+  try {
+    await navigator.clipboard.writeText(prompt);
+    showMessage('Skill 配置已复制', 2000, 'info');
+  } catch {
+    showMessage('复制失败，请检查剪贴板权限后重试', 3000, 'error');
+  }
+}
+
+async function cleanImportData() {
+  cleaning.value = true;
+  try {
+    await props.cleanAiImportData?.();
+  } finally {
+    cleaning.value = false;
+  }
+}
 
 // 保存设置数据
-const saveSettingData = () => {
-  syncIconConfig();
-  props.saveSetting(localSetting.value);
-};
-
-function addIcon() {
-  if (!parsedIcon.value) return;
-
-  const icon = parsedIcon.value;
-  const index = iconList.value.findIndex(item => item.name === icon.name);
-  if (index >= 0) {
-    iconList.value[index] = icon;
-  } else {
-    iconList.value.push(icon);
-  }
-  syncIconConfig();
-  newIconSymbol.value = "";
-}
-
-function removeIcon(name: string) {
-  iconList.value = iconList.value.filter(item => item.name !== name);
-  syncIconConfig();
-}
-
-function syncIconConfig() {
-  localSetting.value.iconConfig = JSON.stringify(iconList.value, null, 2);
-}
-
-function parseIconConfig(iconConfig: string): IconConfigItem[] {
+const saveSettingData = async () => {
+  if (saving.value) return;
+  saving.value = true;
   try {
-    const data = JSON.parse(iconConfig || "[]");
-    if (!Array.isArray(data)) return [];
-
-    return data
-      .map((item: IconConfigItem) => parseIconSymbol(item?.symbol || ""))
-      .filter((item: IconConfigItem | undefined): item is IconConfigItem => !!item);
-  } catch (error) {
-    console.error("图标配置解析失败，用户自定义图标将显示为空", error);
-    return [];
+    await props.saveSetting(localSetting.value);
+  } finally {
+    saving.value = false;
   }
-}
-
-function parseIconSymbol(symbol: string): IconConfigItem | undefined {
-  const symbolText = sanitizeSvgSymbol(symbol);
-  const name = getSymbolName(symbolText);
-  if (!symbolText || !name || !name.startsWith("icon") || defaultIconNames.has(name)) return undefined;
-
-  return {
-    name,
-    symbol: symbolText,
-  };
-}
-
-function getSymbolName(symbol: string): string {
-  return symbol.match(/\bid=["']([^"']+)["']/)?.[1] || "";
-}
-
-function getSymbolViewBox(symbol: string): string {
-  return symbol.match(/\bviewBox=["']([^"']+)["']/)?.[1] || "未设置 viewBox";
-}
-
-function getIconPreview(symbol: string): string {
-  const safeSymbol = sanitizeSvgSymbol(symbol);
-  const viewBox = safeSymbol.match(/\bviewBox=["']([^"']+)["']/)?.[1] || "0 0 1024 1024";
-  const content = safeSymbol
-    .replace(/<symbol[^>]*>/, "")
-    .replace(/<\/symbol>/, "")
-    .trim();
-
-  return `<svg viewBox="${viewBox}" aria-hidden="true">${content}</svg>`;
-}
+};
 </script>
 
 <style scoped lang="css">
 .pl-setting-main {
-  padding: 1rem 1.5rem;
-  color: var(--pl-color-text);
-  background-color: var(--pl-color-background);
+  --setting-bg: #f7f7f8;
+  --setting-panel: #fff;
+  --setting-soft: #f7f6f5;
+  --setting-tabs: #eeedef;
+  --setting-ink: #1d2026;
+  --setting-muted: #626a78;
+  --setting-border: #e1e2e5;
+  --setting-tint: #fff0e9;
+  --setting-accent: #9b3c22;
+  --setting-primary-bg: #1d2026;
+  --setting-primary-hover: #343a44;
+  --setting-primary-ink: #fff;
+  box-sizing: border-box;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  gap: 16px;
+  max-height: calc(100dvh - 100px);
+  padding: 16px 24px;
+  color: var(--setting-ink);
+  background: var(--setting-bg);
+  font: 14px/1.4 "Microsoft YaHei", system-ui, sans-serif;
+}
+
+:global(html[data-theme-mode="dark"] .pl-setting-main) {
+  --setting-bg: #1b1d21;
+  --setting-panel: #26292e;
+  --setting-soft: #2b2d31;
+  --setting-tabs: #303237;
+  --setting-ink: #f0f1f3;
+  --setting-muted: #b3bac4;
+  --setting-border: #3d4148;
+  --setting-tint: #43312b;
+  --setting-accent: #ffae91;
+  --setting-primary-bg: #eeeeef;
+  --setting-primary-hover: #d7dae0;
+  --setting-primary-ink: #1d2026;
 }
 
 .pl-setting-body {
-  display: flex;
-  gap: 0.75rem;
-  min-height: 28rem;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  gap: 12px;
+  min-height: 0;
 }
 
 .pl-setting-sidebar {
-  width: 10rem;
-  flex-shrink: 0;
-  border-radius: 0.5rem;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 4px;
+  width: min(100%, 320px);
+  box-sizing: border-box;
+  padding: 4px;
+  border-radius: 10px;
+  background: var(--setting-tabs);
 }
 
 .pl-setting-sidebar button {
-  width: 100%;
-  padding: 0.75rem 1rem;
+  padding: 7px 2px;
   border: 0;
-  border-radius: 0.4rem;
-  text-align: left;
-  color: var(--pl-color-text-secondary);
-  background-color: transparent;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--setting-muted);
+  font: inherit;
   cursor: pointer;
-  font-size: 1rem;
-  font-weight: bold;
 }
 
-.pl-setting-sidebar button.active {
-  color: var(--pl-color-text);
-  background-color: var(--pl-color-surface-light);
+.pl-setting-sidebar button[aria-current="page"] {
+  background: var(--setting-panel);
+  color: var(--setting-ink);
+  font-weight: 600;
 }
 
 .pl-setting-panel {
-  flex: 1;
-  padding: 0 1.25rem;
-  background-color: var(--pl-color-background);
-  border-radius: 0.5rem;
+  overflow: auto;
+  min-width: 0;
+  padding: 0 16px;
+  border-radius: 12px;
+  background: var(--setting-panel);
 }
 
 .pl-setting-row {
   display: grid;
-  grid-template-columns: 2fr 4fr;
-  gap: 1.5rem;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  gap: 16px;
   align-items: center;
-  border-bottom: 1px solid var(--pl-color-border);
-  padding: 1rem 0;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--setting-border);
 }
 
-.pl-setting-row:last-child {
-  border-bottom: 0;
-}
-
-.pl-setting-row-top {
-  align-items: start;
-}
-
-.pl-setting-row label {
-  color: var(--pl-color-primary);
-  font-size: 1rem;
-  font-weight: bold;
-}
+.pl-setting-row:last-child { border-bottom: 0; }
+.pl-setting-row-top { align-items: stretch; }
+.pl-setting-row > label { font-weight: 600; }
 
 .pl-setting-row p,
-.pl-setting-row pre,
-.pl-setting-intro p {
-  font-weight: lighter;
-  color: var(--pl-color-text-secondary);
-  font-size: 0.9rem;
+.pl-setting-row pre {
+  margin: 4px 0 0;
+  color: var(--setting-muted);
+  font-size: 12px;
+  font-weight: 400;
   line-height: 1.5;
-  margin: 0.25rem 0 0;
 }
 
 .pl-setting-row pre {
-  color: var(--pl-color-text-secondary);
-  font-size: 0.75rem;
-  margin-top: 0.5rem;
+  overflow-x: auto;
+  padding: 8px;
+  border-radius: 7px;
+  background: var(--setting-soft);
 }
 
-.pl-setting-row code {
-  color: var(--pl-color-text-secondary);
-}
-
-.pl-setting-row input,
-.pl-setting-row select,
-.pl-setting-row textarea {
-  width: 26rem;
-  color: var(--pl-color-text);
-  background-color: var(--pl-color-surface);
-  border-color: transparent;
-}
-
-.pl-setting-row textarea {
-  height: 12rem;
-  resize: none;
-}
-
-.pl-icon-editor {
-  display: grid;
-  gap: 0.75rem;
-  width: 26rem;
-}
-
-.pl-icon-editor textarea {
+.pl-setting-main .pl-form-input,
+.pl-setting-main .pl-form-textarea {
+  box-sizing: border-box;
   width: 100%;
-  height: 8rem;
-}
-
-.pl-icon-editor-footer {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.75rem;
-}
-
-.pl-icon-editor-footer button:disabled {
-  cursor: not-allowed;
-  opacity: 0.5;
-}
-
-.pl-icon-list {
-  display: grid;
-  gap: 0.5rem;
-  width: 26rem;
-  max-height: 22rem;
-  overflow: auto;
-}
-
-.pl-icon-empty {
-  color: var(--pl-color-text-secondary);
-  font-size: 0.9rem;
-  padding: 0.75rem 0;
-}
-
-.pl-icon-item,
-.pl-icon-preview-card {
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-}
-
-.pl-icon-item {
-  border: 1px solid var(--pl-color-border);
-  border-radius: 0.5rem;
-  padding: 0.5rem;
-}
-
-.pl-icon-info {
-  flex: 1;
   min-width: 0;
+  min-height: 40px;
+  padding: 8px 10px;
+  border: 1px solid var(--setting-border);
+  border-radius: 8px;
+  color: var(--setting-ink);
+  background: var(--setting-panel);
 }
 
-.pl-icon-info strong {
-  color: var(--pl-color-text);
-  font-size: 0.9rem;
+.pl-setting-main :is(.pl-form-input, .pl-form-textarea):focus-visible {
+  outline: 2px solid var(--setting-accent);
+  outline-offset: 1px;
 }
 
-.pl-icon-info p {
-  margin: 0.15rem 0 0;
-  font-size: 0.75rem;
+.pl-setting-main :is(.pl-form-input, .pl-form-textarea)::placeholder {
+  color: var(--setting-muted);
+  opacity: 1;
 }
 
-.pl-icon-preview {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 2rem;
-  height: 2rem;
-  color: var(--pl-color-text);
-  background-color: var(--pl-color-surface);
-  border-radius: 0.4rem;
-  flex-shrink: 0;
+.pl-setting-main .pl-form-textarea {
+  height: auto;
+  min-height: 136px;
+  resize: vertical;
 }
 
-.pl-icon-preview :deep(svg) {
-  width: 1.2rem;
-  height: 1.2rem;
-  fill: currentColor;
+.pl-setting-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
 }
 
-.pl-icon-error {
-  color: var(--pl-color-error);
-  font-size: 0.85rem;
+.pl-setting-options label { position: relative; }
+.pl-setting-options input { position: absolute; opacity: 0; }
+.pl-setting-options span {
+  display: block;
+  padding: 7px 10px;
+  border: 1px solid var(--setting-border);
+  border-radius: 8px;
+  background: var(--setting-soft);
+  cursor: pointer;
 }
 
-.pl-setting-intro {
-  border-bottom: 1px solid var(--pl-color-border);
-  padding: 1rem 0;
+.pl-setting-options input:checked + span {
+  border-color: var(--setting-accent);
+  color: var(--setting-accent);
+  background: var(--setting-tint);
 }
 
-.pl-setting-intro h3 {
-  margin: 0;
-  color: var(--pl-color-primary);
-  font-size: 1rem;
+.pl-setting-options input:focus-visible + span {
+  outline: 2px solid var(--setting-accent);
+  outline-offset: 2px;
 }
 
 .pl-setting-footer {
   display: flex;
-  justify-content: end;
-  gap: 1rem;
-  padding-top: 1rem;
+  justify-content: flex-end;
+  gap: 8px;
 }
 
-.pl-setting-help {
-  color: var(--pl-color-text-secondary);
-  font-size: 0.75rem;
+.pl-setting-main .pl-button {
+  flex: none;
+  min-height: 36px;
+  color: var(--setting-ink);
+  border: 1px solid var(--setting-border);
+  border-radius: 8px;
+  background: var(--setting-panel);
+  font: inherit;
 }
 
-.pl-setting-primary-button {
-  color: var(--b3-theme-on-primary, #fff);
-  background-color: var(--pl-color-primary);
-  border-color: var(--pl-color-primary);
+.pl-setting-main .pl-setting-primary-button {
+  color: var(--setting-primary-ink);
+  background: var(--setting-primary-bg);
+  border-color: var(--setting-primary-bg);
+  font-weight: 600;
+}
+
+.pl-setting-main .pl-setting-primary-button:hover {
+  background-color: var(--setting-primary-hover);
+  border-color: var(--setting-primary-hover);
+}
+
+@media (max-width: 680px) {
+  .pl-setting-main { padding-inline: 12px; }
+  .pl-setting-row { grid-template-columns: minmax(0, 1fr); gap: 8px; }
 }
 </style>

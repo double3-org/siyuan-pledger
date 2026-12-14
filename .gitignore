@@ -10,3 +10,7 @@ dist
 build
 tmp
 .trae
+.github
+.oil-ui
+.agents
+skills-lock.json

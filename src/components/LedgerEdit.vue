@@ -1,65 +1,94 @@
 <template>
-  <div class="pl-ledger-edit-main">
-    <div>
-      <div class="pl-ledger-edit-label">
-        <svg>
-          <use xlink:href="#iconCalendar"></use>
-        </svg>
-        登记时间
-        <span class="pl-ledger-badge">must</span>
-      </div>
-      <!-- 新增时可选日期，编辑时固定为当前记录日期 -->
-      <DatePicker v-if="!isEditMode" class="pl-ledger-edit-input" v-model="selectedDate" />
-      <div v-else class="pl-ledger-edit-input">{{ selectedDate }}</div>
-    </div>
+  <form class="pl-ledger-edit-main" :class="{ 'pl-mobile-sheet-form is-sheet': sheet }" @submit.prevent="update">
+    <div class="pl-ledger-fields" :class="{ 'pl-mobile-sheet-body': sheet }" :inert="busy">
+      <MobileDateField v-if="sheet && !isEditMode" v-model="selectedDate" label="登记日期" field="asset" :disabled="busy" />
+      <label v-else class="pl-ledger-edit-field">登记日期
+        <!-- 新增时可选日期，编辑时固定为当前记录日期 -->
+        <input type="date" v-model="selectedDate" :readonly="isEditMode" required />
+      </label>
 
-    <div>
-      <div v-for="(lItem, index) in ledgerForm" :key="index">
-        <div class="pl-ledger-edit-label">
-          <IconDisplay class="pl-ledger-edit-icon" :icon="lItem.icon" fallback="iconD3List" />
-          {{ lItem.name }}
-        </div>
-        <div class="pl-ledger-edit-form">
-          <div class="" v-for="(lc, index) in lItem.children" :key="index">
-            <fieldset>
-              <legend>{{ lc.name }}</legend>
-              <input class="pl-form-input" type="number" v-model="lc.amount" />
-            </fieldset>
+      <div class="pl-ledger-edit-accounts">
+        <section v-for="(item, index) in ledgerForm" :key="index" class="pl-ledger-edit-group"
+          :aria-label="item.name">
+          <div class="pl-ledger-edit-group-name">{{ item.name }}</div>
+          <div class="pl-ledger-edit-form">
+            <label v-for="(child, childIndex) in item.children" :key="childIndex" class="pl-ledger-edit-field">
+              {{ child.name }}
+              <input type="number" inputmode="decimal" step="0.01" v-model="child.amount" />
+            </label>
           </div>
-        </div>
+        </section>
       </div>
+      <p v-if="sheet && error" class="pl-mobile-sheet-error" role="alert">{{ error }}</p>
     </div>
 
-    <div class="pl-ledger-edit-footer">
-      <button class="pl-button" @click="close">取消</button>
-      <button class="pl-button pl-ledger-save" @click="update">保存</button>
+    <div class="pl-ledger-edit-footer" :class="{ 'pl-mobile-sheet-footer': sheet }">
+      <div v-if="canDelete || (isEditMode && openBlock)" class="pl-ledger-source-actions">
+        <button v-if="canDelete" type="button" class="pl-ledger-cancel pl-ledger-delete"
+          :class="{ 'pl-mobile-sheet-text-button pl-mobile-sheet-danger': sheet }" :disabled="busy"
+          @click="emit('deleteRecord')">{{ sheet ? '删除' : '删除记录' }}</button>
+        <button v-if="isEditMode && openBlock" type="button" class="pl-ledger-cancel"
+          :class="{ 'pl-mobile-sheet-text-button': sheet }" :disabled="busy || openingBlock"
+          @click="openSourceBlock">跳转到块</button>
+      </div>
+      <button type="button" class="pl-ledger-cancel" :class="{ 'pl-mobile-sheet-text-button': sheet }"
+        :disabled="busy" @click="emit('close')">取消</button>
+      <button type="submit" class="pl-ledger-save" :class="{ 'pl-mobile-sheet-primary': sheet }"
+        :disabled="busy">{{ isEditMode ? '保存修改' : '保存登记' }}</button>
     </div>
-  </div>
+  </form>
 </template>
 
 <script setup lang="ts">
+import { showMessage } from "siyuan";
+import { getAssetLedgerBlockId } from "@/services/assetLedgerService";
 import currency from "currency.js";
 import { ref } from 'vue';
 import { getCurrentTime } from "@/api/siyuanApi"
 import { deepClone } from "@/utils/pl-utils"
-import DatePicker from "@/components/custom/DatePicker.vue";
-import IconDisplay from "@/components/custom/IconDisplay.vue";
+import MobileDateField from "@/components/custom/MobileDateField.vue"
 
 const emit = defineEmits<{
   (e: "update", value: LedgerItem[]): void
   (e: "close"): void
+  (e: "deleteRecord"): void
 }>()
 
 const props = defineProps<{
   ledgerData?: LedgerItem[], // 账本数据
   confData: SettingConfig, // 配置数据
-  isMobile?: boolean // 是否为移动端
+  isMobile?: boolean, // 是否为移动端
+  openBlock?: (id: string) => void
+  canDelete?: boolean
+  sheet?: boolean
+  busy?: boolean
+  error?: string
 }>();
 
 const ledgerForm = ref<LedgerItem[]>([])
 const isEditMode = !!props.ledgerData?.length
 
 const selectedDate = ref('')
+const openingBlock = ref(false)
+
+async function openSourceBlock() {
+  if (!props.openBlock || openingBlock.value) return;
+  openingBlock.value = true;
+  try {
+    const id = await getAssetLedgerBlockId(props.confData, selectedDate.value);
+    if (!id) {
+      showMessage('未找到资产记录所在的表格块', 3000, 'error');
+      return;
+    }
+    emit('close');
+    props.openBlock(id);
+  } catch (error) {
+    console.error('跳转资产表格块失败', error);
+    showMessage('跳转到块失败', 3000, 'error');
+  } finally {
+    openingBlock.value = false;
+  }
+}
 
 if (props.ledgerData) {
   ledgerForm.value = deepClone(props.ledgerData)
@@ -84,6 +113,7 @@ function newLedgerForm() {
 }
 
 const update = () => {
+  if (props.busy) return
   ledgerForm.value.forEach(item => {
     // 统一时间
     item.time = selectedDate.value
@@ -101,95 +131,6 @@ const update = () => {
   emit('update', ledgerForm.value)
 }
 
-const close = () => {
-  emit('close')
-}
-
 </script>
 
-<style scoped lang="css">
-.pl-ledger-edit-main {
-  margin: 1rem 1.6rem;
-  color: var(--pl-color-text);
-}
-
-.pl-ledger-edit-label {
-  font-weight: bold;
-  display: inline-flex;
-  align-items: center;
-  gap: 0.5rem;
-}
-
-.pl-ledger-edit-label svg {
-  height: 1.2rem;
-  width: 1.2rem;
-}
-
-.pl-ledger-edit-icon {
-  height: 1.2rem;
-  width: 1.2rem;
-  font-size: 1.1rem;
-}
-
-.pl-ledger-edit-input {
-  margin: 0.5rem 0.75rem 1rem;
-  display: block;
-  padding-left: 1rem;
-  border-left: 1px solid var(--pl-color-border);
-}
-
-.pl-ledger-badge {
-  color: var(--b3-theme-on-primary, #fff);
-  background-color: var(--pl-color-primary);
-  width: fit-content;
-  justify-content: center;
-  align-items: center;
-  font-size: .5rem;
-  display: inline-flex;
-  vertical-align: middle;
-  padding: 0.15rem 0.35rem;
-  border-radius: .5rem;
-  margin-left: 0.5rem;
-}
-
-.pl-ledger-edit-form fieldset {
-  border: 0;
-  display: grid;
-}
-
-.pl-ledger-edit-form {
-  margin: 0.5rem 0.75rem 1rem;
-  border-left: 1px solid var(--pl-color-border);
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-}
-
-@media (max-width: 768px) {
-  .pl-ledger-edit-form {
-    grid-template-columns: repeat(1, minmax(0, 1fr));
-  }
-}
-
-.pl-ledger-edit-form legend {
-  color: var(--pl-color-text);
-  justify-content: space-between;
-  align-items: center;
-  gap: .5rem;
-  margin-bottom: -.25rem;
-  padding-block: .5rem;
-  font-weight: 600;
-  display: flex;
-}
-
-.pl-ledger-edit-footer {
-  display: flex;
-  justify-content: end;
-  gap: 1rem;
-}
-
-.pl-ledger-save {
-  color: var(--b3-theme-on-primary, #fff);
-  background-color: var(--pl-color-primary);
-  border-color: var(--pl-color-primary);
-}
-</style>
+<style scoped lang="css" src="./ledger-edit.css"></style>

@@ -444,16 +444,6 @@ function getSettingValidationMessage(setting?: Partial<SettingConfig>): string {
     return "";
   };
 
-  if (setting.iconConfig?.trim()) {
-    try {
-      if (!Array.isArray(JSON.parse(setting.iconConfig))) {
-        return "图标配置格式无效，请检查插件设置";
-      }
-    } catch {
-      return "图标配置格式无效，请检查插件设置";
-    }
-  }
-
   return validateNumber(setting.planNum, "目标金额", false)
     || validateNumber(setting.bookkeepingMonthlyBudget, "每月预算", true);
 }

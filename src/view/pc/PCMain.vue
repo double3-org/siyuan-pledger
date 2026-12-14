@@ -1,1379 +1,399 @@
 <template>
   <div class="pl-pc-main">
-    <template v-if="activePage === 'asset'">
-      <!-- 左侧 -->
-      <div class="pl-pc-main-left">
-        <Latest :settingConfData="settingConfData" :latestLedgerList="latestLedgerList" :accountTotal="accountTotal"
-          :accountDate="accountDate" :isMobile="false" :activePage="activePage" :canChangePage="true"
-          @initData="initData" @changePage="changePage"></Latest>
+    <aside class="pl-pc-main-left">
+      <div class="pl-pc-navigation">
+        <nav class="pl-pc-tabs" aria-label="账本页面">
+          <button v-for="page in pages" :key="page.id" type="button"
+            :aria-current="activePage === page.id ? 'page' : undefined" @click="activePage = page.id">{{ page.title }}</button>
+        </nav>
+        <button v-if="aiImportHistory" type="button" class="pl-pc-ai" aria-label="云导入" title="云导入" aria-haspopup="dialog"
+          @click="showAiImport = true">
+          <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+            stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M7 18h10a4 4 0 0 0 .8-7.92 6 6 0 0 0-11.6-1.16A4.5 4.5 0 0 0 7 18Z" />
+          </svg>
+          <span class="pl-pc-ai-label">云导入</span>
+        </button>
       </div>
 
-      <!-- 右侧 -->
-      <div class="pl-pc-main-right">
-        <!-- 顶部工具栏 -->
-        <div>
-          <div style="display: flex; align-items: center; gap: 1rem;">
-            <div class="pl-tabs">
-              <label>
-                <input type="radio" name="pl-s-type" checked value="lastYeat" @change="onTabChange" />
-                最近一年
-              </label>
+      <template v-if="activePage === 'bookkeeping'">
+        <BookkeepingLatest ref="bookkeepingSidebar" :open-block="openBlock" :settingConfData="settingConfData"
+          @records-changed="bookkeepingRecords = $event" />
+      </template>
+      <template v-else-if="activePage === 'asset'">
+        <AssetLatest ref="assetSidebar" :open-block="openBlock" :settingConfData="settingConfData" :latestLedgerList="latestLedgerList"
+          :accountTotal="accountTotal" :accountDate="accountDate" :isMobile="false" @initData="loadAssets(undefined, $event)" />
+        <section class="pl-pc-side-card pl-pc-asset-trend">
+          <div class="pl-pc-card-title">资产走势 <span>{{ assetRange.custom ? '自定义范围' : '最近一年' }}</span></div>
+          <PillBars v-if="assetPoints.length" :points="assetPoints" compact />
+          <p v-else class="pl-pc-empty">当前范围内暂无资产登记</p>
+        </section>
+        <section class="pl-pc-side-card pl-pc-analysis">
+          <div class="pl-pc-card-title">资产分析</div>
+          <template v-if="secondDate">
+            <strong>{{ signedAmount(accountDiff) }}</strong>
+            <small>较{{ shortDate(secondDate) }} {{ signedPercent(rateDiff) }}</small>
+          </template>
+          <p v-else class="pl-pc-empty">登记两个不同日期的资产后可查看变化</p>
+        </section>
+        <section class="pl-pc-side-card">
+          <div class="pl-pc-card-title">目标计划 <span>{{ (planRate * 100).toFixed(2) }}%</span></div>
+          <div class="pl-pc-track" role="progressbar" aria-label="资产目标完成率"
+            :aria-valuenow="Math.min(100, Math.max(0, planRate * 100))"><i :style="{ width: `${Math.min(100, Math.max(0, planRate * 100))}%` }"></i></div>
+          <small>目标 {{ targetAmount.toLocaleString('zh-CN') }}</small>
+        </section>
+      </template>
+      <div v-else ref="maintenanceSidebar"></div>
+    </aside>
 
-              <label>
-                <input type="radio" name="pl-s-type" value="custom" @change="onTabChange" />
-                自定义
-              </label>
-            </div>
-            <div class="pl-tab-content" style="flex: 1;">
-              <!-- 第一个 div 必须有, 占位 -->
-              <div></div>
-              <div>
-                <div class="pl-pc-search">
-                  <DatePicker v-model="startDate" placeholder="起始日期" />
-                  <span style="font-weight: bold; padding: 0.5rem;">至</span>
-                  <DatePicker v-model="endDate" placeholder="结束日期" />
-                  <button class="pl-button pl-pc-search-button" @click="search">查询</button>
-                </div>
-              </div>
-            </div>
+    <main class="pl-pc-main-right">
+      <template v-if="activePage === 'bookkeeping'">
+        <header class="pl-pc-header">
+          <span>已应用 {{ billRangeLabel }}<template v-if="bookkeepingUpdatedAt"> · 更新于今天 {{ bookkeepingUpdatedAt }}</template></span>
+          <div class="pl-pc-actions">
+            <RangeFilter preset-label="最近一月" :preset="billPreset" :range="billRange" @apply="billRange = $event" />
+            <button type="button" class="pl-pc-primary" @click="bookkeepingSidebar?.addBookkeepingItem()">＋ 记一笔</button>
           </div>
+        </header>
 
-          <!-- 自定义范围选择 -->
-          <div class="pl-tab-content card bg-base-100 card-border border-base-300 w-full mt-2 py-2 px-4">
-          </div>
-        </div>
-        <div class="pl-pc-chart">
-          <!-- 走势图 -->
-          <BIMain style="height: 14rem;">
-            <template #title>
-              <span>走势</span>
-            </template>
-            <Line class="pl-pc-line" :lineData="lineData"></Line>
-          </BIMain>
-
-          <div>
-            <!-- 分析图 -->
-            <BIMain style="height: 5.5rem;">
-              <template #title>
-                <span>分析</span>
-                <span class="pl-pc-bi-badge">{{ accountDate }}</span>
-              </template>
-              <Compare class="w-full" :amountDiff="accountDiff" :rateDiff="rateDiff" :date="secondDate"></Compare>
-            </BIMain>
-
-            <!-- 计划图 -->
-            <BIMain style="height: 6rem; margin-top: 1rem;">
-              <template #title>
-                <span>计划</span>
-                <span class="pl-pc-bi-badge">{{ accountDate }}</span>
-              </template>
-              <Plan :blockNm="100" :value="planRate" />
-            </BIMain>
-          </div>
-
-          <!-- 详情表 -->
-          <BIMain style="grid-column: span 2 / span 2;">
-            <Table style="width: 100%;" :times="Array.from(allTimeSet)" :data="tableData"
-              :conf="settingConfData.config" />
-          </BIMain>
-        </div>
-      </div>
-    </template>
-
-    <template v-else-if="activePage === 'bookkeeping'">
-      <!-- 左侧 -->
-      <div class="pl-pc-main-left">
-        <BookkeepingLatest :settingConfData="settingConfData" :activePage="activePage" @changePage="changePage"
-          @records-changed="handleBookkeepingRecordsChanged">
-        </BookkeepingLatest>
-      </div>
-
-      <!-- 右侧 -->
-      <div class="pl-pc-main-right">
-        <div>
-          <div style="display: flex; align-items: center; gap: 1rem;">
-            <div class="pl-tabs">
-              <label>
-                <input type="radio" name="pl-bookkeeping-s-type" value="lastMonth" v-model="bookkeepingRange" />
-                最近一月
-              </label>
-
-              <label>
-                <input type="radio" name="pl-bookkeeping-s-type" value="custom" v-model="bookkeepingRange" />
-                自定义
-              </label>
-            </div>
-            <div class="pl-tab-content" style="flex: 1;">
-              <div></div>
-              <div>
-                <div class="pl-pc-search">
-                  <DatePicker v-model="bookkeepingStartDate" placeholder="起始日期" />
-                  <span style="font-weight: bold; padding: 0.5rem;">至</span>
-                  <DatePicker v-model="bookkeepingEndDate" placeholder="结束日期" />
-                  <button class="pl-button pl-pc-search-button" @click="searchBookkeeping">查询</button>
-                </div>
-              </div>
-            </div>
-            <button class="pl-button pl-pc-maintenance-button" @click="openDataMaintenance">
-              <svg><use xlink:href="#iconD3DB"></use></svg>
-              数据维护
-            </button>
-          </div>
-
-          <div class="pl-tab-content card bg-base-100 card-border border-base-300 w-full mt-2 py-2 px-4">
-          </div>
+        <div class="pl-pc-stats">
+          <section v-for="item in bookkeepingSummary" :key="item.title" class="pl-pc-card pl-pc-stat">
+            <div class="pl-pc-stat-title"><span class="pl-pc-stat-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24"><path :d="item.icon" /></svg>
+            </span>{{ item.title }}</div>
+            <strong>{{ item.value.split('.')[0] }}<span v-if="item.value.includes('.')">.{{ item.value.split('.')[1] }}</span></strong>
+            <small>{{ item.caption }} <b v-if="item.change" :class="item.tone">{{ item.change }}</b></small>
+          </section>
         </div>
 
-        <div class="pl-bookkeeping-summary">
-          <div v-for="item in bookkeepingSummaryCards" :key="item.title" class="pl-bookkeeping-stat-card"
-            :class="item.tone">
-            <div class="pl-bookkeeping-stat-title">{{ item.title }}</div>
-            <div class="pl-bookkeeping-stat-value">{{ item.value }}</div>
-            <div class="pl-bookkeeping-stat-footer">
-              <span>{{ item.footerLabel }}</span>
-              <span :class="item.footerClass">{{ item.footerValue }}</span>
+        <div class="pl-pc-charts">
+          <section class="pl-pc-card">
+            <div class="pl-pc-card-title">收支趋势
+              <div class="pl-pc-period" role="group" aria-label="收支趋势统计粒度">
+                <button type="button" :aria-pressed="trendMode === 'day'" @click="trendMode = 'day'">按天</button>
+                <button type="button" :aria-pressed="trendMode === 'month'" @click="trendMode = 'month'">按月</button>
+              </div>
             </div>
-          </div>
+            <PillBars :points="billPoints" />
+          </section>
+          <section class="pl-pc-card">
+            <div class="pl-pc-card-title">支出占比 <span class="pl-pc-pill">按分类</span></div>
+            <div v-if="categoryStats.length" class="pl-pc-categories">
+              <div v-for="item in categoryStats" :key="item.name" :title="formatAmount(item.amount)">
+                <span>{{ item.name }}</span><div class="pl-pc-track"><i :style="{ width: `${item.percent}%` }"></i></div>
+                <span>{{ Math.round(item.percent) }}%</span>
+              </div>
+            </div>
+            <p v-else class="pl-pc-empty">暂无分类支出</p>
+          </section>
         </div>
 
-        <div class="pl-pc-chart">
-          <BIMain class="pl-bookkeeping-chart-card">
-            <template #title>
-              <div class="pl-bookkeeping-chart-title">
-                <span>收支趋势</span>
-                <select v-model="bookkeepingTrendMode" class="pl-bookkeeping-trend-mode">
-                  <option value="day">按天</option>
-                  <option value="month">按月</option>
-                </select>
-              </div>
-            </template>
-            <div class="pl-bookkeeping-trend-card">
-              <div ref="bookkeepingTrendChartRef" class="pl-bookkeeping-trend-chart"></div>
-              <div v-if="!hasBookkeepingDetailData" class="pl-empty">
-                <svg>
-                  <use xlink:href="#iconD3Empty"></use>
-                </svg>
-              </div>
-            </div>
-          </BIMain>
-
-          <BIMain class="pl-bookkeeping-chart-card">
-            <template #title>
-              <span>支出占比（按分类）</span>
-            </template>
-            <div class="pl-bookkeeping-category-card">
-              <div ref="bookkeepingCategoryChartRef" class="pl-bookkeeping-category-chart"></div>
-              <div v-if="bookkeepingCategoryStats.length === 0" class="pl-empty">
-                <svg>
-                  <use xlink:href="#iconD3Empty"></use>
-                </svg>
-              </div>
-            </div>
-          </BIMain>
-
-          <BIMain style="grid-column: span 2 / span 2; min-height: 16rem;">
-            <div class="pl-bookkeeping-detail-table">
-              <div v-if="bookkeepingDetailRows.length === 0" class="pl-empty">
-                <svg>
-                  <use xlink:href="#iconD3Empty"></use>
-                </svg>
-              </div>
-              <table v-else class="table table-xs table-pin-rows table-pin-cols">
-                <thead>
-                  <tr>
-                    <th v-for="(column, columnIndex) in bookkeepingDetailColumns" :key="column" style="padding: 0"
-                      :class="{ 'pl-bookkeeping-detail-left pl-bookkeeping-detail-top-left': columnIndex === 0 }">
-                      <span>{{ column }}</span>
-                    </th>
+        <section class="pl-pc-card">
+          <div class="pl-pc-card-title">收支明细</div>
+          <div v-if="billRows.length" class="pl-pc-table-scroll">
+            <table class="pl-pc-table">
+              <thead><tr><th>日期</th><th>支出</th><th>收入</th><th v-for="name in categoryNames" :key="name">{{ name }}</th></tr></thead>
+              <tbody>
+                  <tr v-for="row in billRows" :key="row.date">
+                    <th scope="row"><button type="button" class="pl-pc-cell-button pl-pc-asset-date"
+                      aria-haspopup="dialog"
+                      :aria-label="`查看 ${row.date} 的收支记录`"
+                      @click="showBillDate(row.date)">{{ shortDate(row.date) }}</button></th>
+                    <td>{{ formatAmount(row.expense) }}</td><td>{{ formatAmount(row.income) }}</td>
+                    <td v-for="name in categoryNames" :key="name">{{ formatAmount(row.categories.get(name) ?? 0) }}</td>
                   </tr>
-                </thead>
+              </tbody>
+              <tfoot><tr><th scope="row">总计</th><td>{{ formatAmount(rangeTotals.expense) }}</td><td>{{ formatAmount(rangeTotals.income) }}</td>
+                <td v-for="name in categoryNames" :key="name">{{ formatAmount(categoryAmounts.get(name) ?? 0) }}</td></tr></tfoot>
+            </table>
+          </div>
+          <p v-else class="pl-pc-empty">当前日期范围内没有记账记录</p>
+        </section>
+      </template>
 
-                <tbody>
-                  <tr v-for="(row, rowIndex) in bookkeepingDetailRows" :key="row.date"
-                    :class="{ 'bg-gray-100': rowIndex % 2 === 0 }">
-                    <th class="pl-bookkeeping-detail-left">{{ row.date }}</th>
-                    <td>{{ formatBookkeepingAmount(row.expense) }}</td>
-                    <td>{{ formatBookkeepingAmount(row.income) }}</td>
-                    <td v-for="(value, valueIndex) in row.categories" :key="`${row.date}-${valueIndex}`">
-                      {{ formatBookkeepingAmount(value) }}
-                    </td>
-                  </tr>
-                </tbody>
+      <template v-else-if="activePage === 'asset'">
+        <header class="pl-pc-header">
+          <span>已应用 {{ assetRange.start }} ~ {{ assetRange.end }}</span>
+          <div class="pl-pc-actions">
+            <RangeFilter preset-label="最近一年" :preset="assetPreset" :range="assetRange" @apply="loadAssets($event)" />
+            <button type="button" class="pl-pc-primary" @click="assetSidebar?.addLedgerItem()">＋ 登记资产</button>
+          </div>
+        </header>
+        <section class="pl-pc-card">
+          <div class="pl-pc-card-title">资产详情</div>
+          <div v-if="assetRows.length" class="pl-pc-table-scroll">
+            <table class="pl-pc-table">
+              <thead><tr><th>日期</th><th>总资产</th><th v-for="name in assetNames" :key="name">{{ name }}</th></tr></thead>
+              <tbody><tr v-for="row in assetRows" :key="row.date">
+                <th scope="row"><button type="button" class="pl-pc-cell-button pl-pc-asset-date"
+                  :aria-label="`编辑 ${row.date} 的资产记录`"
+                  @click="assetSidebar?.editLedgerDate(Object.values(row.accounts))">{{ assetHasMultipleYears ? row.date : shortDate(row.date) }}</button></th>
+                <td>{{ assetAmount(row.total) }}</td>
+                <td v-for="name in assetNames" :key="name">
+                  <button v-if="row.accounts[name]" type="button" class="pl-pc-cell-button"
+                    :aria-label="`编辑 ${row.date} ${name}`" @click="assetSidebar?.editLedgerItem(row.accounts[name])">{{ assetAmount(row.accounts[name].amount) }}</button>
+                  <template v-else>—</template>
+                </td>
+              </tr></tbody>
+            </table>
+          </div>
+          <p v-else class="pl-pc-empty">当前日期范围内没有资产记录</p>
+        </section>
+      </template>
 
-                <tfoot>
-                  <tr>
-                    <th class="pl-bookkeeping-detail-left pl-bookkeeping-detail-bottom-left">总计</th>
-                    <td v-for="(total, index) in bookkeepingDetailTotals" :key="index">
-                      {{ formatBookkeepingAmount(total) }}
-                    </td>
-                  </tr>
-                </tfoot>
-              </table>
-            </div>
-          </BIMain>
-        </div>
-      </div>
-    </template>
-
-    <template v-else>
-      <div class="pl-pc-maintenance-page">
-        <div class="pl-pc-maintenance-toolbar">
-          <button class="pl-button" @click="closeDataMaintenance">返回{{ previousPage === "asset" ? "资产" : "记账" }}</button>
-        </div>
-        <DataMaintenance :setting-conf-data="settingConfData" :open-block="openBlock" />
-      </div>
-    </template>
+      <DataMaintenance v-else :setting-conf-data="settingConfData" :open-block="openBlock" :sidebar-target="maintenanceSidebar" />
+    </main>
+    <AiImportDialog v-if="showAiImport && aiImportHistory" :setting="settingConfData" :history="aiImportHistory"
+      :initial-kind="activePage === 'asset' ? 'asset' : 'bill'" :open-setting="openSettings"
+      :on-close="() => showAiImport = false" :on-imported="applyAiImport" />
   </div>
 </template>
 
 <script setup lang="ts">
-import currency from "currency.js"
-
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
-import * as echarts from 'echarts/core';
-import { GraphicComponent, GridComponent, LegendComponent, TooltipComponent } from 'echarts/components';
-import { LineChart, PieChart } from 'echarts/charts';
-import { CanvasRenderer } from 'echarts/renderers';
-import { getCurrentDateTime } from '@/api/siyuanApi';
-import { showMessage } from 'siyuan';
-
-import Latest from '@/components/Latest.vue';
-import BookkeepingLatest from '@/components/BookkeepingLatest.vue';
-import BIMain from '@/components/bi/BIMain.vue';
-import Line from '@/components/bi/Line.vue';
-import Compare from '@/components/bi/Compare.vue';
-import Plan from '@/components/bi/Plan.vue';
-import Table from '@/components/bi/Table.vue';
-import DatePicker from '@/components/custom/DatePicker.vue';
-import DataMaintenance from '@/components/DataMaintenance.vue';
-import { getAssetLedgerListByDateRange } from '@/services/assetLedgerService';
-import { getPluginThemeColors, observeThemeChange } from '@/utils/theme-utils';
-
-echarts.use([
-  GraphicComponent,
-  GridComponent,
-  LegendComponent,
-  TooltipComponent,
-  LineChart,
-  PieChart,
-  CanvasRenderer,
-]);
+import currency from "currency.js";
+import { computed, onMounted, ref, watch } from "vue";
+import { showMessage } from "siyuan";
+import { getCurrentDateTime } from "@/api/siyuanApi";
+import BookkeepingLatest from "@/components/BookkeepingLatest.vue";
+import AiImportDialog from "@/components/AiImportDialog.vue";
+import DayBookkeepingDetails from "@/components/DayBookkeepingDetails.vue";
+import { alert } from "@/utils/dialog-utils";
+import AssetLatest from "@/components/AssetLatest.vue";
+import DataMaintenance from "@/components/DataMaintenance.vue";
+import RangeFilter from "@/components/custom/RangeFilter.vue";
+import PillBars from "@/components/bi/PillBars.vue";
+import { getAssetLedgerListByDateRange, type AssetWriteResult } from "@/services/assetLedgerService";
+import type { AiImportHistory, AiImportResult } from "@/services/aiImportService";
+import type { DateRange } from "@/types/date-range";
 
 const props = defineProps<{
-  settingConfData: SettingConfig, // 配置数据
-  openBlock: (blockId: string) => void
+  settingConfData: SettingConfig;
+  openBlock: (blockId: string) => void;
+  openSettings?: () => void;
+  aiImportHistory?: AiImportHistory;
 }>();
+const showAiImport = ref(false);
+const pages = [
+  { id: "bookkeeping", title: "记账" },
+  { id: "asset", title: "资产" },
+  { id: "maintenance", title: "数据维护" },
+] as const;
+const activePage = ref<typeof pages[number]["id"]>("bookkeeping");
+const bookkeepingSidebar = ref<InstanceType<typeof BookkeepingLatest>>();
+const assetSidebar = ref<InstanceType<typeof AssetLatest>>();
+const maintenanceSidebar = ref<HTMLElement | null>(null);
+const today = ref(new Date());
+const billPreset = computed(() => presetRange(30));
+const assetPreset = computed(() => presetRange(364));
+const billRange = ref<DateRange>(billPreset.value);
+const assetRange = ref<DateRange>(assetPreset.value);
+const bookkeepingRecords = ref<(BookkeepingRecord & { id: string; displayTime: string })[]>([]);
+const bookkeepingUpdatedAt = ref("");
+const trendMode = ref<"day" | "month">("day");
 
-type BookkeepingTrendMode = "day" | "month";
-type BookkeepingRangeMode = "lastMonth" | "custom";
-type BookkeepingAppliedRange = {
-  mode: BookkeepingRangeMode;
-  start: string;
-  end: string;
-}
-
-const bookkeepingRange = ref<BookkeepingRangeMode>("lastMonth");
-const bookkeepingStartDate = ref("");
-const bookkeepingEndDate = ref("");
-const bookkeepingTrendMode = ref<BookkeepingTrendMode>("day");
-const currentSystemDate = ref("");
-const bookkeepingAppliedRange = ref<BookkeepingAppliedRange>(createLastMonthBookkeepingRange());
-const bookkeepingRecords = ref<BookkeepingRecord[]>([]);
-const bookkeepingMonthlyBudget = computed(() => parseBookkeepingAmount(props.settingConfData.bookkeepingMonthlyBudget, 3000));
-const bookkeepingMonthStats = computed(() => {
-  const currentMonth = getBookkeepingMonthRange(getCurrentSystemDateObj());
-  const previousMonth = getBookkeepingMonthRange(new Date(currentMonth.startDate.getFullYear(), currentMonth.startDate.getMonth() - 1, 1));
-  const current = calculateBookkeepingMonthStats(currentMonth.start, currentMonth.end, currentMonth.dayCount);
-  const previous = calculateBookkeepingMonthStats(previousMonth.start, previousMonth.end, previousMonth.dayCount);
-
-  return {
-    current,
-    previous,
-    budgetRate: bookkeepingMonthlyBudget.value > 0 ? current.expense / bookkeepingMonthlyBudget.value * 100 : 0,
-  };
-});
-const bookkeepingSummaryCards = computed(() => {
-  const stats = bookkeepingMonthStats.value;
-  const incomeDiff = getBookkeepingDiff(stats.current.income, stats.previous.income);
-  const expenseDiff = getBookkeepingDiff(stats.current.expense, stats.previous.expense, true);
-  const averageDiff = getBookkeepingDiff(stats.current.averageExpense, stats.previous.averageExpense, true);
-
-  return [
-    {
-      title: "本月支出",
-      value: formatBookkeepingAmount(stats.current.expense),
-      footerLabel: "较上月",
-      footerValue: expenseDiff.text,
-      footerClass: expenseDiff.className,
-      tone: "expense",
-    },
-    {
-      title: "预算执行情况(本月)",
-      value: `${formatBookkeepingPercent(stats.budgetRate)}%`,
-      footerLabel: "预算",
-      footerValue: formatBookkeepingAmount(bookkeepingMonthlyBudget.value),
-      footerClass: "neutral",
-      tone: "budget",
-    },
-    {
-      title: "本月收入",
-      value: formatBookkeepingAmount(stats.current.income),
-      footerLabel: "较上月",
-      footerValue: incomeDiff.text,
-      footerClass: incomeDiff.className,
-      tone: "income",
-    },
-    {
-      title: "日均支出(本月)",
-      value: formatBookkeepingAmount(stats.current.averageExpense),
-      footerLabel: "较上月",
-      footerValue: averageDiff.text,
-      footerClass: averageDiff.className,
-      tone: "average",
-    },
-  ];
+watch(bookkeepingRecords, () => {
+  bookkeepingUpdatedAt.value = new Date().toLocaleTimeString("zh-CN", { hour: "2-digit", minute: "2-digit" });
 });
 
-const bookkeepingTrendData = computed(() => {
-  if (!bookkeepingDetailRange.value) {
-    return { labels: [], income: [], expense: [], balance: [] };
-  }
-
-  const keys = bookkeepingTrendMode.value === "day"
-    ? getBookkeepingDateRange(bookkeepingDetailRange.value.start, bookkeepingDetailRange.value.end)
-    : getBookkeepingMonthRangeKeys(bookkeepingDetailRange.value.start, bookkeepingDetailRange.value.end);
-  const amountMap = new Map<string, { income: number; expense: number }>();
-
-  for (const key of keys) {
-    amountMap.set(key, { income: 0, expense: 0 });
-  }
-
-  for (const record of bookkeepingDetailRecords.value) {
-    const key = bookkeepingTrendMode.value === "day" ? record.date : record.date.slice(0, 7);
-    const amount = amountMap.get(key);
-    if (!amount) continue;
-    amount[record.type] = currency(amount[record.type]).add(Math.abs(Number(record.amount) || 0)).value;
-  }
-
-  const income = keys.map(key => amountMap.get(key)?.income || 0);
-  const expense = keys.map(key => amountMap.get(key)?.expense || 0);
-
-  return {
-    labels: keys.map(key => bookkeepingTrendMode.value === "day" ? key.slice(5) : formatBookkeepingTrendMonthLabel(key)),
-    income,
-    expense,
-    balance: keys.map((_, index) => currency(income[index]).subtract(expense[index]).value),
-  };
-});
-
-type BookkeepingCategoryStat = {
-  name: string;
-  percent: string;
-  amount: number;
-  color: string;
-}
-const bookkeepingCategoryColors = ["#f45b5b", "#5b82f1", "#55b979", "#ffaf1a", "#b9c0ca"];
-const bookkeepingCategoryStats = computed<BookkeepingCategoryStat[]>(() => {
-  const categoryAmountMap = new Map<string, number>();
-  for (const record of bookkeepingDetailRecords.value) {
-    if (record.type !== "expense") continue;
-    categoryAmountMap.set(record.parentName, (categoryAmountMap.get(record.parentName) || 0) + Math.abs(Number(record.amount) || 0));
-  }
-
-  const sortedCategories = Array.from(categoryAmountMap.entries())
-    .filter(([, amount]) => amount > 0)
-    .sort(([, amountA], [, amountB]) => amountB - amountA);
-  const topCategories = sortedCategories.slice(0, 4);
-  const otherAmount = sortedCategories.slice(4).reduce((sum, [, amount]) => sum + amount, 0);
-  const categoryStats = otherAmount > 0 ? [...topCategories, ["其他", otherAmount] as [string, number]] : topCategories;
-  const totalAmount = categoryStats.reduce((sum, [, amount]) => sum + amount, 0);
-
-  return categoryStats.map(([name, amount], index) => ({
-    name,
-    amount,
-    percent: totalAmount > 0 ? `${formatBookkeepingPercent(amount / totalAmount * 100)}%` : "0.0%",
-    color: bookkeepingCategoryColors[index] || bookkeepingCategoryColors[bookkeepingCategoryColors.length - 1],
-  }));
-});
-type BookkeepingDetailRow = {
-  date: string;
-  dateValue: string;
-  expense: number;
-  income: number;
-  categories: number[];
-}
-const bookkeepingDetailRange = computed(() => {
-  return {
-    start: bookkeepingAppliedRange.value.start,
-    end: bookkeepingAppliedRange.value.end,
-  };
-});
-const bookkeepingDetailRecords = computed(() => {
-  if (!bookkeepingDetailRange.value) return [];
-  return bookkeepingRecords.value.filter(record => {
-    return record.date >= bookkeepingDetailRange.value!.start && record.date <= bookkeepingDetailRange.value!.end;
-  });
-});
-const hasBookkeepingDetailData = computed(() => bookkeepingDetailRecords.value.length > 0);
-const bookkeepingDetailCategoryNames = computed(() => {
-  const categoryAmountMap = new Map<string, number>();
-  for (const record of bookkeepingDetailRecords.value) {
-    if (record.type !== "expense") continue;
-    categoryAmountMap.set(record.parentName, (categoryAmountMap.get(record.parentName) || 0) + Math.abs(Number(record.amount) || 0));
-  }
-  return Array.from(categoryAmountMap.entries())
-    .filter(([, amount]) => amount > 0)
-    .map(([name]) => name);
-});
-const bookkeepingDetailColumns = computed(() => ["日期", "支出", "收入", ...bookkeepingDetailCategoryNames.value]);
-const bookkeepingDetailRows = computed<BookkeepingDetailRow[]>(() => {
-  if (!bookkeepingDetailRange.value) return [];
-
-  const rows: BookkeepingDetailRow[] = [];
-  for (const date of getBookkeepingDateRange(bookkeepingDetailRange.value.start, bookkeepingDetailRange.value.end).reverse()) {
-    const dayRecords = bookkeepingDetailRecords.value.filter(record => record.date === date);
-    const expense = sumBookkeepingRecords(dayRecords, "expense");
-    const income = sumBookkeepingRecords(dayRecords, "income");
-    const categories = bookkeepingDetailCategoryNames.value.map(categoryName => {
-      return sumBookkeepingRecords(dayRecords.filter(record => record.parentName === categoryName), "expense");
-    });
-
-    if (expense === 0 && income === 0 && categories.every(value => value === 0)) continue;
-
-    rows.push({
-      date: formatBookkeepingDetailDate(date),
-      dateValue: date,
-      expense,
-      income,
-      categories,
-    });
-  }
-
-  return rows;
-});
-const bookkeepingDetailTotals = computed(() => {
-  return bookkeepingDetailColumns.value.slice(1).map((_, columnIndex) => {
-    return bookkeepingDetailRows.value.reduce((sum, row) => {
-      if (columnIndex === 0) return sum + row.expense;
-      if (columnIndex === 1) return sum + row.income;
-      return sum + row.categories[columnIndex - 2];
-    }, 0);
-  });
-});
-
-const bookkeepingTrendChartRef = ref<HTMLDivElement | null>(null);
-const bookkeepingCategoryChartRef = ref<HTMLDivElement | null>(null);
-type EChartsInstance = ReturnType<typeof echarts.init>;
-let bookkeepingTrendChart: EChartsInstance | null = null;
-let bookkeepingCategoryChart: EChartsInstance | null = null;
-let bookkeepingChartResizeObserver: ResizeObserver | null = null;
-let bookkeepingRenderFrame = 0;
-let stopObservingTheme: (() => void) | null = null;
-let observedBookkeepingTrendEl: HTMLElement | null = null;
-let observedBookkeepingCategoryEl: HTMLElement | null = null;
-
-const activePage = ref<"asset" | "bookkeeping" | "maintenance">("bookkeeping");
-const previousPage = ref<"asset" | "bookkeeping">("bookkeeping");
-
-// 切换资产/记账页面
-const changePage = (page: "asset" | "bookkeeping") => {
-  activePage.value = page;
-}
-
-function openDataMaintenance() {
-  if (activePage.value !== "maintenance") previousPage.value = activePage.value;
-  activePage.value = "maintenance";
-}
-
-function closeDataMaintenance() {
-  activePage.value = previousPage.value;
-}
-
-function openBlock(blockId: string) {
-  props.openBlock(blockId);
-}
-
-watch(activePage, async (page) => {
-  if (page !== "bookkeeping") {
-    disposeBookkeepingCharts();
-    return;
-  }
-  await nextTick();
-  queueRenderBookkeepingCharts();
-});
-
-watch(bookkeepingRange, async (range) => {
-  if (range === "lastMonth") {
-    bookkeepingAppliedRange.value = createLastMonthBookkeepingRange();
-    await nextTick();
-    queueRenderBookkeepingCharts();
-    return;
-  }
-
-  bookkeepingStartDate.value = "";
-  bookkeepingEndDate.value = "";
-});
-
-watch([bookkeepingAppliedRange, bookkeepingTrendMode, bookkeepingRecords], async () => {
-  await nextTick();
-  queueRenderBookkeepingCharts();
-});
-
-onMounted(async () => {
-  currentSystemDate.value = (await getCurrentDateTime()).date;
-  bookkeepingAppliedRange.value = createLastMonthBookkeepingRange();
-  window.addEventListener("resize", queueRenderBookkeepingCharts);
-  if (typeof ResizeObserver !== "undefined") {
-    bookkeepingChartResizeObserver = new ResizeObserver(queueRenderBookkeepingCharts);
-  }
-  stopObservingTheme = observeThemeChange(queueRenderBookkeepingCharts);
-});
-
-onBeforeUnmount(() => {
-  window.removeEventListener("resize", queueRenderBookkeepingCharts);
-  stopObservingTheme?.();
-  cancelBookkeepingRender();
-  disposeBookkeepingCharts();
-});
-
-type BookkeepingViewRecord = BookkeepingRecord & {
-  id: string;
-  icon: string;
-  displayTime: string;
-  blockId?: string;
-  documentId?: string;
-  createdAt?: string;
-};
-
-function handleBookkeepingRecordsChanged(records: BookkeepingViewRecord[]): void {
-  bookkeepingRecords.value = records;
-}
-
-async function searchBookkeeping(): Promise<void> {
-  if (bookkeepingRange.value !== "custom") {
-    bookkeepingAppliedRange.value = createLastMonthBookkeepingRange();
-    await nextTick();
-    queueRenderBookkeepingCharts();
-    return;
-  }
-
-  if (!bookkeepingStartDate.value) {
-    showMessage("起始日期不能为空", 2000, "info");
-    return;
-  }
-  if (!bookkeepingEndDate.value) {
-    showMessage("结束日期不能为空", 2000, "info");
-    return;
-  }
-  if (bookkeepingStartDate.value > bookkeepingEndDate.value) {
-    showMessage("起始日期不能晚于结束日期", 2000, "info");
-    return;
-  }
-
-  bookkeepingAppliedRange.value = {
-    mode: "custom",
-    start: bookkeepingStartDate.value,
-    end: bookkeepingEndDate.value,
-  };
-  await nextTick();
-  queueRenderBookkeepingCharts();
-}
-
-function calculateBookkeepingMonthStats(startDate: string, endDate: string, dayCount: number) {
-  const monthRecords = bookkeepingRecords.value.filter(record => record.date >= startDate && record.date <= endDate);
-  const income = monthRecords.reduce((sum, record) => {
-    if (record.type !== "income") return sum;
-    return sum + Math.abs(Number(record.amount) || 0);
-  }, 0);
-  const expense = monthRecords.reduce((sum, record) => {
-    if (record.type !== "expense") return sum;
-    return sum + Math.abs(Number(record.amount) || 0);
-  }, 0);
-
-  return {
-    income,
-    expense,
-    averageExpense: dayCount > 0 ? expense / dayCount : 0,
-  };
-}
-
-function getBookkeepingMonthRange(date: Date) {
-  const startDate = new Date(date.getFullYear(), date.getMonth(), 1);
-  const endDate = new Date(date.getFullYear(), date.getMonth() + 1, 0);
-  const today = getCurrentSystemDateObj();
-  const isCurrentMonth = date.getFullYear() === today.getFullYear() && date.getMonth() === today.getMonth();
-
-  return {
-    startDate,
-    start: formatBookkeepingDate(startDate),
-    end: formatBookkeepingDate(endDate),
-    dayCount: isCurrentMonth ? today.getDate() : endDate.getDate(),
-  };
-}
-
-function getCurrentSystemDateObj(): Date {
-  return currentSystemDate.value ? parseBookkeepingDate(currentSystemDate.value) : new Date();
-}
-
-function formatBookkeepingDate(date: Date): string {
-  const pad = (num: number) => String(num).padStart(2, "0");
+function dateKey(date: Date) {
+  const pad = (n: number) => String(n).padStart(2, "0");
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
 }
-
-function createLastMonthBookkeepingRange(): BookkeepingAppliedRange {
-  const today = getCurrentSystemDateObj();
-  return {
-    mode: "lastMonth",
-    start: formatBookkeepingDate(addBookkeepingDays(today, -30)),
-    end: formatBookkeepingDate(today),
-  };
+function shiftedDate(date: Date | string, days: number) {
+  const shifted = typeof date === "string" ? new Date(`${date}T12:00:00`) : new Date(date);
+  shifted.setDate(shifted.getDate() + days);
+  return dateKey(shifted);
 }
-
-function addBookkeepingDays(date: Date, days: number): Date {
-  const nextDate = new Date(date);
-  nextDate.setDate(nextDate.getDate() + days);
-  return nextDate;
+function presetRange(days: number): DateRange {
+  return { start: shiftedDate(today.value, -days), end: dateKey(today.value), custom: false };
 }
-
-function parseBookkeepingDate(date: string): Date {
-  const [year, month, day] = date.split("-").map(Number);
-  return new Date(year, month - 1, day);
+function shortDate(date: string) {
+  const [, month, day] = date.split("-").map(Number);
+  return `${month}月${day}日`;
 }
+const billRangeLabel = computed(() => {
+  const { start, end, custom } = billRange.value;
+  return !custom && start.slice(0, 4) === end.slice(0, 4)
+    ? `${shortDate(start)} ~ ${shortDate(end)}` : `${start} ~ ${end}`;
+});
+function formatAmount(value: number) { return currency(value, { symbol: "" }).format(); }
+function assetAmount(value: number) { return value.toLocaleString("zh-CN", { maximumFractionDigits: 2 }); }
+function signedAmount(value: number) { return `${value > 0 ? "+" : ""}${formatAmount(value)}`; }
+function signedPercent(value: number) { return `${value > 0 ? "+" : ""}${value.toFixed(2)}%`; }
 
-function getBookkeepingDateRange(startDate: string, endDate: string): string[] {
-  const dates: string[] = [];
-  let currentDate = parseBookkeepingDate(startDate);
-  const finalDate = parseBookkeepingDate(endDate);
+const billRecords = computed(() => bookkeepingRecords.value.filter(({ date, type }) =>
+  (type === "expense" || type === "income") && date >= billRange.value.start && date <= billRange.value.end,
+));
+function showBillDate(date: string) {
+  const sidebar = bookkeepingSidebar.value;
+  if (!sidebar) return;
 
-  while (currentDate <= finalDate) {
-    dates.push(formatBookkeepingDate(currentDate));
-    currentDate = addBookkeepingDays(currentDate, 1);
-  }
-
-  return dates;
-}
-
-function getBookkeepingMonthRangeKeys(startDate: string, endDate: string): string[] {
-  const months: string[] = [];
-  const start = parseBookkeepingDate(startDate);
-  const end = parseBookkeepingDate(endDate);
-  let currentMonth = new Date(start.getFullYear(), start.getMonth(), 1);
-  const finalMonth = new Date(end.getFullYear(), end.getMonth(), 1);
-
-  while (currentMonth <= finalMonth) {
-    months.push(`${currentMonth.getFullYear()}-${String(currentMonth.getMonth() + 1).padStart(2, "0")}`);
-    currentMonth = new Date(currentMonth.getFullYear(), currentMonth.getMonth() + 1, 1);
-  }
-
-  return months;
-}
-
-function formatBookkeepingDetailDate(date: string): string {
-  const [year, month, day] = date.split("-").map(Number);
-  return `${year}年${month}月${day}日`;
-}
-
-function formatBookkeepingTrendMonthLabel(month: string): string {
-  const [year, monthValue] = month.split("-");
-  return `${year}-${monthValue}`;
-}
-
-function getBookkeepingTrendAxisInterval(labelCount: number, isCompact: boolean): number {
-  const maxLabelCount = isCompact ? 4 : 6;
-  if (labelCount <= maxLabelCount) return 0;
-  return Math.ceil(labelCount / maxLabelCount) - 1;
-}
-
-function sumBookkeepingRecords(records: BookkeepingRecord[], type: BookkeepingRecord["type"]): number {
-  return records.reduce((sum, record) => {
-    if (record.type !== type) return sum;
-    return sum + Math.abs(Number(record.amount) || 0);
-  }, 0);
-}
-
-function parseBookkeepingAmount(value: string | undefined, fallback = 0): number {
-  const normalizedValue = String(value ?? "").replace(/,/g, "").trim();
-  if (!normalizedValue) return fallback;
-
-  const amount = Number(normalizedValue);
-  return Number.isFinite(amount) ? amount : fallback;
-}
-
-function formatBookkeepingPercent(value: number): string {
-  return value.toFixed(1);
-}
-
-function getBookkeepingDiff(currentValue: number, previousValue: number, lowerIsBetter = false) {
-  const rate = previousValue === 0
-    ? currentValue === 0 ? 0 : 100
-    : (currentValue - previousValue) / Math.abs(previousValue) * 100;
-  const isImproved = lowerIsBetter ? rate < 0 : rate > 0;
-  const className = rate === 0 ? "neutral" : isImproved ? "up" : "down";
-  const arrow = rate >= 0 ? "↗" : "↘";
-
-  return {
-    text: rate === 0 ? "0.0%" : `${arrow} ${formatBookkeepingPercent(Math.abs(rate))}%`,
-    className,
-  };
-}
-
-function disposeBookkeepingCharts() {
-  bookkeepingChartResizeObserver?.disconnect();
-  bookkeepingTrendChart?.dispose();
-  bookkeepingCategoryChart?.dispose();
-  bookkeepingTrendChart = null;
-  bookkeepingCategoryChart = null;
-  observedBookkeepingTrendEl = null;
-  observedBookkeepingCategoryEl = null;
-}
-
-function cancelBookkeepingRender() {
-  if (!bookkeepingRenderFrame) return;
-  cancelAnimationFrame(bookkeepingRenderFrame);
-  bookkeepingRenderFrame = 0;
-}
-
-function queueRenderBookkeepingCharts() {
-  if (activePage.value !== "bookkeeping") return;
-  cancelBookkeepingRender();
-  bookkeepingRenderFrame = requestAnimationFrame(() => {
-    bookkeepingRenderFrame = 0;
-    renderBookkeepingCharts();
+  // 弹窗独立挂载，传入响应式数据以同步保存和删除后的流水。
+  const records = computed(() => billRecords.value.filter(record => record.date === date)
+    .sort((a, b) => b.displayTime.localeCompare(a.displayTime)));
+  alert(DayBookkeepingDetails, {
+    title: `${date} 收支明细`,
+    width: "min(860px, 94vw)",
+    height: "auto",
+    props: {
+      records,
+      openBlock: props.openBlock,
+      confData: props.settingConfData,
+      updateRecord: sidebar.updateBookkeepingRecord,
+      removeRecord: sidebar.deleteBookkeepingRecord,
+    },
   });
 }
-
-function renderBookkeepingCharts() {
-  renderBookkeepingTrendChart();
-  renderBookkeepingCategoryChart();
-  observeBookkeepingCharts();
-}
-
-function observeBookkeepingCharts() {
-  if (!bookkeepingChartResizeObserver) return;
-
-  if (bookkeepingTrendChartRef.value && bookkeepingTrendChartRef.value !== observedBookkeepingTrendEl) {
-    observedBookkeepingTrendEl = bookkeepingTrendChartRef.value;
-    bookkeepingChartResizeObserver.observe(bookkeepingTrendChartRef.value);
+const billRows = computed(() => {
+  const rows = new Map<string, { date: string; income: number; expense: number; categories: Map<string, number> }>();
+  for (const record of billRecords.value) {
+    const row = rows.get(record.date) ?? { date: record.date, income: 0, expense: 0, categories: new Map<string, number>() };
+    const amount = Math.abs(Number(record.amount) || 0);
+    row[record.type] = currency(row[record.type]).add(amount).value;
+    if (record.type === "expense") row.categories.set(record.parentName, currency(row.categories.get(record.parentName) ?? 0).add(amount).value);
+    rows.set(record.date, row);
   }
-
-  if (bookkeepingCategoryChartRef.value && bookkeepingCategoryChartRef.value !== observedBookkeepingCategoryEl) {
-    observedBookkeepingCategoryEl = bookkeepingCategoryChartRef.value;
-    bookkeepingChartResizeObserver.observe(bookkeepingCategoryChartRef.value);
+  return [...rows.values()].sort((a, b) => b.date.localeCompare(a.date));
+});
+const categoryAmounts = computed(() => {
+  const totals = new Map<string, number>();
+  for (const row of billRows.value) {
+    for (const [name, amount] of row.categories) totals.set(name, currency(totals.get(name) ?? 0).add(amount).value);
   }
-}
-
-function renderBookkeepingTrendChart() {
-  if (!bookkeepingTrendChartRef.value) return;
-  if (!bookkeepingTrendChart) {
-    bookkeepingTrendChart = echarts.init(bookkeepingTrendChartRef.value);
+  return totals;
+});
+const categoryNames = computed(() => [...categoryAmounts.value.keys()]);
+const rangeTotals = computed(() => billRows.value.reduce((total, row) => ({
+  income: currency(total.income).add(row.income).value,
+  expense: currency(total.expense).add(row.expense).value,
+}), { income: 0, expense: 0 }));
+const categoryStats = computed(() => {
+  const amounts = [...categoryAmounts.value].sort((a, b) => b[1] - a[1]);
+  const items = amounts.slice(0, 4);
+  if (amounts.length > 4) items.push(["其他分类", amounts.slice(4).reduce((sum, entry) => sum + entry[1], 0)]);
+  return items.map(([name, amount]) => ({ name, amount, percent: rangeTotals.value.expense ? amount / rangeTotals.value.expense * 100 : 0 }));
+});
+const bookkeepingSummary = computed(() => {
+  const { start, end } = billRange.value;
+  const days = Math.round((Date.parse(end) - Date.parse(start)) / 86400000) + 1;
+  const previousStart = shiftedDate(start, -days);
+  const prior = { income: 0, expense: 0 };
+  let monthExpense = 0;
+  const month = dateKey(today.value).slice(0, 7);
+  for (const record of bookkeepingRecords.value) {
+    if (record.type !== "expense" && record.type !== "income") continue;
+    const amount = Math.abs(Number(record.amount) || 0);
+    if (record.date >= previousStart && record.date < start) prior[record.type] += amount;
+    if (record.type === "expense" && record.date.startsWith(month)) monthExpense += amount;
   }
-
-  const trendData = bookkeepingTrendData.value;
-  const isCompact = bookkeepingTrendChartRef.value.clientWidth < 520;
-  const themeColors = getPluginThemeColors();
-
-  bookkeepingTrendChart.setOption({
-    color: ["#f45b5b", "#31b875", "#4f7df3"],
-    tooltip: {
-      trigger: "axis",
-      backgroundColor: themeColors.background,
-      borderColor: themeColors.border,
-      textStyle: { color: themeColors.text },
-      valueFormatter: (value: string | number) => formatBookkeepingAmount(value),
-    },
-    legend: {
-      top: 16,
-      left: 0,
-      itemWidth: 18,
-      itemHeight: 4,
-      selected: {
-        支出: true,
-        收入: false,
-        结余: false,
-      },
-      textStyle: {
-        color: themeColors.textSecondary,
-      },
-    },
-    grid: {
-      top: 58,
-      right: 12,
-      bottom: 24,
-      left: 28,
-    },
-    xAxis: {
-      type: "category",
-      boundaryGap: false,
-      data: trendData.labels,
-      axisLine: { lineStyle: { color: themeColors.border } },
-      axisTick: { show: false },
-      axisLabel: {
-        color: themeColors.textSecondary,
-        interval: getBookkeepingTrendAxisInterval(trendData.labels.length, isCompact),
-      },
-    },
-    yAxis: {
-      type: "value",
-      axisLabel: {
-        color: themeColors.textSecondary,
-        margin: 6,
-        formatter: (value: number) => Math.abs(value) >= 1000 ? `${value / 1000}k` : `${value}`,
-      },
-      splitLine: {
-        lineStyle: {
-          color: themeColors.border,
-          type: "dashed",
-        },
-      },
-    },
-    series: [
-      {
-        name: "支出",
-        type: "line",
-        smooth: true,
-        symbolSize: 7,
-        data: trendData.expense,
-      },
-      {
-        name: "收入",
-        type: "line",
-        smooth: true,
-        symbolSize: 7,
-        data: trendData.income,
-      },
-      {
-        name: "结余",
-        type: "line",
-        smooth: true,
-        symbolSize: 7,
-        areaStyle: {
-          color: "rgba(79, 125, 243, 0.11)",
-        },
-        data: trendData.balance,
-      },
-    ],
-  }, true);
-  bookkeepingTrendChart.resize();
-}
-
-function renderBookkeepingCategoryChart() {
-  if (!bookkeepingCategoryChartRef.value) return;
-  if (!bookkeepingCategoryChart) {
-    bookkeepingCategoryChart = echarts.init(bookkeepingCategoryChartRef.value);
-  }
-  const categoryStats = bookkeepingCategoryStats.value;
-  const themeColors = getPluginThemeColors();
-
-  const categoryLegend = {
-    orient: "vertical",
-    left: "58%",
-    right: 0,
-    top: "center",
-    itemWidth: 10,
-    itemHeight: 10,
-    itemGap: 18,
-    formatter: (name: string) => {
-      const item = categoryStats.find(category => category.name === name);
-      if (!item) return name;
-      return `{name|${item.name}}{percent|${item.percent}}`;
-    },
-    textStyle: {
-      color: themeColors.textSecondary,
-      rich: {
-        name: {
-          width: 42,
-          color: themeColors.text,
-          fontWeight: 600,
-        },
-        percent: {
-          width: 58,
-          align: "right",
-          color: themeColors.text,
-        },
-      },
-    },
+  const calculateChange = (type: "income" | "expense") => {
+    const before = prior[type];
+    if (!before) return "";
+    const change = (rangeTotals.value[type] - before) / before * 100;
+    return `${change > 0 ? "↑ " : change < 0 ? "↓ " : ""}${Math.abs(change).toFixed(1)}%`;
   };
-
-  bookkeepingCategoryChart.setOption({
-    color: categoryStats.map(item => item.color),
-    tooltip: {
-      trigger: "item",
-      backgroundColor: themeColors.background,
-      borderColor: themeColors.border,
-      textStyle: { color: themeColors.text },
-    },
-    legend: categoryLegend,
-    graphic: [],
-    series: [
-      {
-        name: "支出占比",
-        type: "pie",
-        radius: ["39%", "64%"],
-        center: ["28%", "50%"],
-        avoidLabelOverlap: true,
-        label: {
-          show: false,
-        },
-        labelLine: {
-          show: false,
-        },
-        data: categoryStats.map(item => ({
-          name: item.name,
-          value: item.amount,
-        })),
-      },
-    ],
-  }, true);
-  bookkeepingCategoryChart.resize();
-}
-
-function formatBookkeepingAmount(value: number | string): string {
-  if (typeof value === "string") return value;
-  return currency(value, { symbol: "" }).format();
-}
-
-// 资产记录列表 最新记录
-const latestLedgerList = ref<LedgerItem[]>([])
-// 资产总额 最新记录
-const accountTotal = ref<string>("0");
-// 日期 最新记录
-const accountDate = ref<string>("");
-
-// 折线图数据 最新一年
-const lineData = ref<{ time: string; value: number }[]>([]);
-// 比较日期 比较数据
-const secondDate = ref<string>("");
-// 差额 比较数据
-const accountDiff = ref<number>(0);
-// 差率 比较数据
-const rateDiff = ref<number>(0);
-// 计划完成率 计划数据
-const planRate = ref<number>(0);
-// 表格数据
-const allTimeSet = ref<Set<string>>(new Set());
-const tableData = ref<LedgerItem[]>([]);
-
-// 自定义日期范围
-const startDate = ref('');
-const endDate = ref('');
-
-const search = async () => {
-  // 校验日期是否合法
-  if (!startDate.value) {
-    showMessage("起始日期不能为空", 2000, "info");
-    return;
+  const budget = Number(String(props.settingConfData.bookkeepingMonthlyBudget || 3000).replace(/,/g, "")) || 0;
+  return [
+    { title: "范围支出", value: formatAmount(rangeTotals.value.expense), caption: "较上期", change: calculateChange("expense") || "—", tone: "expense", icon: "M4 15v4h16v-4 M9 11l6-6 M10 5h5v5" },
+    { title: "范围收入", value: formatAmount(rangeTotals.value.income), caption: "较上期", change: calculateChange("income") || "—", tone: "income", icon: "M4 15v4h16v-4 M15 5l-6 6 M14 11H9V6" },
+    { title: "预算执行", value: `${budget > 0 ? Math.round(monthExpense / budget * 100) : 0}%`, caption: `月预算 ${assetAmount(budget)}`, icon: "M6 3h12v18H6z M9 8h6 M9 12h6 M9 16h3" },
+    { title: "日均支出", value: formatAmount(rangeTotals.value.expense / days), caption: "按所选天数计算", icon: "M8 3v4 M16 3v4 M5 5h14v15H5z M5 10h14 M9 15h1 M14 15h1" },
+  ];
+});
+const billPoints = computed(() => {
+  const byDate = new Map<string, { income: number; expense: number }>();
+  for (const row of [...billRows.value].reverse()) {
+    const key = trendMode.value === "month" ? row.date.slice(0, 7) : row.date;
+    const amounts = byDate.get(key) ?? { income: 0, expense: 0 };
+    amounts.income = currency(amounts.income).add(row.income).value;
+    amounts.expense = currency(amounts.expense).add(row.expense).value;
+    byDate.set(key, amounts);
   }
-  if (!endDate.value) {
-    showMessage("结束日期不能为空", 2000, "info");
-    return;
+  const onlyIncome = !rangeTotals.value.expense;
+  return [...byDate].map(([date, { income, expense }]) => ({
+    label: trendMode.value === "day" ? date.slice(5).replace("-", "/") : date,
+    value: onlyIncome ? income : expense,
+    amount: assetAmount(onlyIncome ? income : expense),
+    detail: `${date} · 支出 ${formatAmount(expense)} · 收入 ${formatAmount(income)} · 结余 ${formatAmount(currency(income).subtract(expense).value)}`,
+  }));
+});
+
+const latestLedgerList = ref<LedgerItem[]>([]);
+const accountDate = ref("");
+const accountTotal = ref("0.00");
+const secondDate = ref("");
+const accountDiff = ref(0);
+const rateDiff = ref(0);
+const assetRecords = ref<LedgerItem[]>([]);
+const targetAmount = computed(() => Number(String(props.settingConfData.planNum || 1000000).replace(/,/g, "")) || 0);
+const planRate = computed(() => targetAmount.value > 0 ? currency(accountTotal.value).value / targetAmount.value : 0);
+const assetRows = computed(() => {
+  const rows = new Map<string, { date: string; accounts: Record<string, LedgerItem>; total: number }>();
+  for (const record of assetRecords.value) {
+    if (!record.time) continue;
+    const row = rows.get(record.time) ?? { date: record.time, accounts: Object.create(null) as Record<string, LedgerItem>, total: 0 };
+    row.accounts[record.name] = record;
+    row.total = currency(row.total).add(record.amount).value;
+    rows.set(record.time, row);
   }
-  if (startDate.value > endDate.value) {
-    showMessage("起始日期不能晚于结束日期", 2000, "info");
-    return;
-  }
-  const data = await getAssetLedgerListByDateRange(props.settingConfData, startDate.value, endDate.value);
-  applyAssetRightData(data);
+  return [...rows.values()].sort((a, b) => b.date.localeCompare(a.date));
+});
+const assetNames = computed(() => [...new Set(assetRecords.value.map(item => item.name))]);
+const assetHasMultipleYears = computed(() => new Set(assetRows.value.map(({ date }) => date.slice(0, 4))).size > 1);
+const assetPoints = computed(() => {
+  const months = assetRows.value.map(({ date }) => date.slice(0, 7));
+  const uniqueMonths = new Set(months).size === months.length;
+  return [...assetRows.value].reverse().map(({ date, total }) => ({
+    label: uniqueMonths && !assetHasMultipleYears.value ? `${Number(date.slice(5, 7))}月` : date.slice(5).replace("-", "/"),
+    year: assetHasMultipleYears.value ? date.slice(0, 4) : undefined,
+    value: total,
+    amount: Math.abs(total) >= 10000 ? `${(total / 10000).toFixed(1)}万` : assetAmount(total),
+    detail: `${date} · 总资产 ${formatAmount(total)}`,
+  }));
+});
+let assetRequest = 0;
+function applyAiImport(result: AiImportResult) {
+  if (result.bills.length) bookkeepingSidebar.value?.applyImportedRecords(result.bills);
+  if (result.assets.length) void loadAssets(undefined, result.assets);
 }
 
-// 获取页面数据
-initData()
-
-// 初始化数据
-async function initData() {
-  const today = (await getCurrentDateTime()).dateObj;
-  const rangeStartDate = formatBookkeepingDate(addBookkeepingDays(today, -364));
-  const rangeEndDate = formatBookkeepingDate(today);
-  const accountList = await getAssetLedgerListByDateRange(props.settingConfData, rangeStartDate, rangeEndDate);
-  // 根据 time 字段, 取最新的日期, 和第二新的日期
-  allTimeSet.value.clear();
-  const timeArr = accountList
-    .map(item => item.time)
-    .filter(Boolean) as string[];
-  const sortedTimes = Array.from(new Set(timeArr)).sort((a, b) => b.localeCompare(a));
-  sortedTimes.forEach(time => allTimeSet.value.add(time));
-  let latestDate = sortedTimes[0] || "";
-  let secondLatestDate = sortedTimes.length > 1 ? sortedTimes[1] || "" : sortedTimes[0];
-
-  // 左侧总览数据赋值
-  // 左侧 列表
-  latestLedgerList.value = accountList.filter(
-    item => item.time === latestDate
-  );
-  // 左侧 最新日期
-  accountDate.value = latestLedgerList.value.length > 0 ? latestLedgerList.value[0].time || '' : '';
-  // 左侧 总额
-  const sum = latestLedgerList.value.reduce((acc, child) => {
-    return currency(acc).add(child.amount || 0).value;
-  }, 0);
-  accountTotal.value = currency(sum, {
-    symbol: "",
-  }).format();
-
-  // 右侧图标数据赋值
-  applyAssetRightData(accountList);
-  // 右侧比较图, 获取上一期数据
-  const secondLatestLedgerList: LedgerItem[] = accountList.filter(
-    item => item.time === secondLatestDate
-  );
-  secondDate.value = secondLatestDate;
-  // 计算差额 和 差率
-  const secondSum = secondLatestLedgerList.reduce((acc, child) => {
-    return currency(acc).add(child.amount || 0).value;
-  }, 0);
-  accountDiff.value = currency(sum).subtract(secondSum).value;
-  rateDiff.value = secondSum === 0 ? 0 : currency(accountDiff.value, { precision: 4 }).divide(Math.abs(secondSum)).multiply(100).value;
-  // 右侧计划图, 计算计划完成率
-  const planTarget = parseBookkeepingAmount(props.settingConfData.planNum, 1000000);
-  planRate.value = planTarget > 0 ? sum / planTarget : 0;
-}
-
-function applyAssetRightData(data: LedgerItem[]): void {
-  tableData.value = data;
-  allTimeSet.value.clear();
-  const timeArr = data
-    .map(item => item.time)
-    .filter(Boolean) as string[];
-  const sortedTimes = Array.from(new Set(timeArr)).sort((a, b) => b.localeCompare(a));
-  sortedTimes.forEach(time => allTimeSet.value.add(time));
-
-  const map = new Map<string, number>();
-  for (const item of data) {
-    if (!item.time) continue;
-    const prev = map.get(item.time) ?? 0;
-    map.set(item.time, prev + item.amount);
-  }
-  lineData.value = Array.from(map.entries()).map(([time, value]) => ({ time, value }));
-}
-
-const onTabChange = (e: any) => {
-  const tabValue = e.target.value;
-  if (tabValue === 'lastYeat') {
-    initData();
-  } else if (tabValue === 'custom') {
-    startDate.value = '';
-    endDate.value = '';
+async function loadAssets(requestedRange = assetRange.value, written?: AssetWriteResult | AssetWriteResult[]) {
+  const request = ++assetRequest;
+  try {
+    const { dateObj } = await getCurrentDateTime();
+    if (request !== assetRequest) return;
+    today.value = dateObj;
+    const latestRange = assetPreset.value;
+    const range = requestedRange.custom ? requestedRange : latestRange;
+    const requests = [getAssetLedgerListByDateRange(props.settingConfData, latestRange.start, latestRange.end, written)];
+    if (range.custom) requests.push(getAssetLedgerListByDateRange(props.settingConfData, range.start, range.end, written));
+    const [latestRecords, rangeRecords = latestRecords] = await Promise.all(requests);
+    if (request !== assetRequest) return;
+    const dates = [...new Set(latestRecords.map(item => item.time).filter((date): date is string => !!date))].sort().reverse();
+    const [latest = "", previous = ""] = dates;
+    latestLedgerList.value = latestRecords.filter(item => item.time === latest);
+    const total = latestLedgerList.value.reduce((sum, item) => currency(sum).add(item.amount).value, 0);
+    const previousTotal = latestRecords.filter(item => item.time === previous).reduce((sum, item) => currency(sum).add(item.amount).value, 0);
+    accountDate.value = latest;
+    accountTotal.value = formatAmount(total);
+    secondDate.value = previous;
+    accountDiff.value = currency(total).subtract(previousTotal).value;
+    rateDiff.value = previousTotal ? accountDiff.value / Math.abs(previousTotal) * 100 : 0;
+    assetRange.value = range;
+    assetRecords.value = rangeRecords;
+  } catch (error) {
+    if (request !== assetRequest) return;
+    console.error("读取资产数据失败", error);
+    showMessage("读取资产数据失败", 3000, "error");
   }
 }
+onMounted(async () => {
+  today.value = (await getCurrentDateTime()).dateObj;
+  if (!billRange.value.custom) billRange.value = billPreset.value;
+  if (!assetRange.value.custom) assetRange.value = assetPreset.value;
+  if (activePage.value === "asset") void loadAssets();
+});
+watch(activePage, page => { if (page === "asset") void loadAssets(); });
 </script>
 
-<style scoped lang="css">
-.pl-pc-main {
-  display: grid;
-  grid-template-columns: repeat(7, minmax(0, 1fr));
-  gap: 1rem;
-  padding: 1rem 1.5rem;
-  color: var(--pl-color-text);
-  background-color: var(--pl-color-background);
-}
-
-.pl-pc-main-left {
-  grid-column: span 2 / span 2;
-}
-
-.pl-pc-main-right {
-  grid-column: span 5 / span 5;
-}
-
-.pl-pc-maintenance-page {
-  grid-column: 1 / -1;
-  min-width: 0;
-}
-
-.pl-pc-maintenance-toolbar {
-  display: flex;
-  justify-content: flex-end;
-  margin-bottom: 0.75rem;
-}
-
-.pl-pc-search {
-  display: flex;
-  padding-left: 1rem;
-  border-left: 1px solid var(--pl-color-border);
-}
-
-.pl-button.pl-pc-search-button {
-  background-color: var(--pl-color-primary);
-  border: 0;
-  color: var(--b3-theme-on-primary, #fff);
-  margin-left: 1rem;
-}
-
-.pl-button.pl-pc-search-button:hover {
-  background-color: var(--pl-color-primary);
-  border-color: var(--pl-color-primary);
-  filter: brightness(0.9);
-}
-
-.pl-button.pl-pc-maintenance-button {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.35rem;
-  flex-shrink: 0;
-  color: var(--pl-color-text);
-  background: var(--pl-color-surface);
-  border-color: var(--pl-color-border);
-}
-
-.pl-button.pl-pc-maintenance-button:hover {
-  color: var(--pl-color-primary);
-  border-color: var(--pl-color-primary);
-}
-
-.pl-pc-chart {
-  margin-top: 0.75rem;
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 1rem;
-}
-
-.pl-pc-line {
-  height: 12rem;
-  width: 100%;
-}
-
-.pl-pc-bi-badge {
-  color: var(--pl-color-text);
-  background-color: var(--pl-color-surface);
-  width: fit-content;
-  justify-content: center;
-  align-items: center;
-  font-size: .5rem;
-  display: inline-flex;
-  vertical-align: middle;
-  padding: 0.15rem 0.35rem;
-  border-radius: .5rem;
-  margin-left: 0.5rem;
-}
-
-.pl-bookkeeping-panel {
-  min-height: 8rem;
-}
-
-.pl-bookkeeping-detail-table {
-  height: 20rem;
-  overflow: auto;
-  position: relative;
-  background: var(--pl-color-background);
-}
-
-.pl-empty {
-  position: absolute;
-  inset: 0;
-  min-height: 10rem;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: var(--pl-color-empty);
-  background: var(--pl-color-background);
-}
-
-.pl-empty svg {
-  width: 4rem;
-  height: 4rem;
-  fill: currentColor;
-}
-
-.pl-bookkeeping-detail-table table {
-  border-collapse: separate;
-  border-spacing: 0;
-}
-
-.pl-bookkeeping-detail-table th,
-.pl-bookkeeping-detail-table td {
-  white-space: nowrap;
-  text-align: right;
-  border-bottom: 1px solid var(--pl-color-border);
-}
-
-.pl-bookkeeping-detail-table th {
-  font-weight: 600;
-  text-align: center;
-  background: var(--pl-color-background);
-  padding: 0.5rem;
-}
-
-.pl-bookkeeping-detail-table thead th {
-  position: sticky;
-  top: 0;
-  z-index: 1;
-  background: var(--pl-color-background);
-}
-
-.pl-bookkeeping-detail-table tfoot td,
-.pl-bookkeeping-detail-table tfoot th {
-  position: sticky;
-  bottom: 0;
-  z-index: 1;
-  background: var(--pl-color-background);
-  font-weight: 600;
-  border-top: 1px solid var(--pl-color-border);
-}
-
-.pl-bookkeeping-detail-left {
-  width: 90px;
-  min-width: 90px;
-  max-width: 90px;
-  position: sticky;
-  left: 0;
-  z-index: 1;
-  text-align: left;
-  background: var(--pl-color-background);
-}
-
-.pl-bookkeeping-detail-table thead th.pl-bookkeeping-detail-top-left {
-  position: sticky;
-  top: 0;
-  left: 0;
-  z-index: 3;
-  background: var(--pl-color-background);
-}
-
-.pl-bookkeeping-detail-bottom-left {
-  bottom: 0;
-  z-index: 2;
-}
-
-.pl-bookkeeping-detail-table tr.bg-gray-100 td,
-.pl-bookkeeping-detail-table tr.bg-gray-100 th {
-  background-color: var(--pl-color-surface-light);
-}
-
-.pl-bookkeeping-detail-table td {
-  padding: 0.4rem 0.5rem;
-  font-variant-numeric: tabular-nums;
-}
-
-.pl-bookkeeping-detail-table tfoot td {
-  color: var(--pl-color-text);
-}
-
-.pl-bookkeeping-detail-table thead span {
-  margin-bottom: 0.5rem;
-  display: block;
-}
-
-.pl-bookkeeping-chart-card {
-  height: 14rem;
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-}
-
-.pl-bookkeeping-chart-card :deep(.card-body) {
-  display: flex;
-  flex-direction: column;
-  flex: 1;
-  min-height: 0;
-}
-
-.pl-bookkeeping-chart-title {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 1rem;
-}
-
-.pl-bookkeeping-trend-mode {
-  height: 1.9rem;
-  min-width: 5.5rem;
-  padding: 0 0.55rem;
-  border: 1px solid var(--pl-color-border);
-  border-radius: .4rem;
-  background: var(--pl-color-surface);
-  color: var(--pl-color-text);
-  font-size: .85rem;
-  font-weight: 600;
-  outline: none;
-}
-
-.pl-bookkeeping-trend-mode:focus {
-  border-color: var(--pl-color-text-secondary);
-}
-
-.pl-bookkeeping-trend-chart {
-  width: 100%;
-  height: 100%;
-}
-
-.pl-bookkeeping-trend-card,
-.pl-bookkeeping-category-card {
-  position: relative;
-  flex: 1;
-  min-height: 10rem;
-}
-
-.pl-bookkeeping-category-chart {
-  width: 100%;
-  height: 100%;
-}
-
-.pl-bookkeeping-summary {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 1rem;
-  margin-top: 0.75rem;
-}
-
-.pl-bookkeeping-stat-card {
-  padding: 0.75rem;
-  border: 1px solid var(--pl-color-border);
-  border-radius: 0.5rem;
-  background: linear-gradient(135deg, var(--pl-color-background) 0%, var(--stat-bg-color) 100%);
-  box-shadow: var(--pl-shadow);
-}
-
-.pl-bookkeeping-stat-card.income {
-  --stat-bg-color: color-mix(in srgb, var(--pl-color-primary) 10%, var(--pl-color-background));
-  --stat-title-color: var(--pl-color-primary);
-}
-
-.pl-bookkeeping-stat-card.expense {
-  --stat-bg-color: color-mix(in srgb, var(--pl-color-error) 10%, var(--pl-color-background));
-  --stat-title-color: var(--pl-color-error);
-}
-
-.pl-bookkeeping-stat-card.budget {
-  --stat-bg-color: color-mix(in srgb, var(--pl-color-primary) 7%, var(--pl-color-background));
-  --stat-title-color: var(--pl-color-text);
-}
-
-.pl-bookkeeping-stat-card.average {
-  --stat-bg-color: color-mix(in srgb, var(--pl-color-error) 7%, var(--pl-color-background));
-  --stat-title-color: var(--pl-color-error);
-}
-
-.pl-bookkeeping-stat-title {
-  color: var(--stat-title-color);
-  font-size: 0.9rem;
-  font-weight: 700;
-}
-
-.pl-bookkeeping-stat-value {
-  margin-top: 0.3rem;
-  color: var(--pl-color-text);
-  font-size: 1.65rem;
-  font-weight: 700;
-  line-height: 1.1;
-}
-
-.pl-bookkeeping-stat-footer {
-  display: flex;
-  align-items: center;
-  gap: 0.4rem;
-  margin-top: 0.3rem;
-  color: var(--pl-color-text-secondary);
-  font-size: 0.85rem;
-}
-
-.pl-bookkeeping-stat-footer .up {
-  color: var(--pl-color-success);
-}
-
-.pl-bookkeeping-stat-footer .down {
-  color: var(--pl-color-error);
-}
-
-.pl-bookkeeping-stat-footer .neutral {
-  color: var(--pl-color-primary);
-}
-</style>
+<style scoped src="./pc-main.css"></style>
