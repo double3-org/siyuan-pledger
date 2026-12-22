@@ -99,8 +99,8 @@ async function applyRecordChange(record?: BookkeepingRecord) {
 
 <style scoped>
 .pl-day-details {
-  --pl-day-tint: #fff0e9;
-  --pl-day-selected: #9b3c22;
+  --pl-day-tint: var(--pledger-tint, #fff0e9);
+  --pl-day-selected: var(--pledger-ink, #9b3c22);
   --pl-day-income: #19734f;
   --pl-day-expense: #b83f4a;
   display: grid;
@@ -114,8 +114,8 @@ async function applyRecordChange(record?: BookkeepingRecord) {
 }
 
 :global(html[data-theme-mode="dark"] .pl-day-details) {
-  --pl-day-tint: #43312b;
-  --pl-day-selected: #ffae91;
+  --pl-day-tint: var(--pledger-tint, #43312b);
+  --pl-day-selected: var(--pledger-ink, #ffae91);
   --pl-day-income: #77d2a9;
   --pl-day-expense: #ff9aa4;
 }
@@ -174,7 +174,8 @@ async function applyRecordChange(record?: BookkeepingRecord) {
 .pl-day-records button[aria-pressed="true"] { background: var(--pl-day-tint); color: var(--pl-day-selected); }
 .pl-day-records button:disabled { cursor: default; }
 .pl-day-records button:focus-visible { outline: 2px solid var(--pl-day-selected); outline-offset: -2px; }
-.pl-day-records small { display: block; margin: 3px 0 0; color: var(--pl-color-text-secondary); font-size: 12px; }
+.pl-day-records button > span { min-width: 0; }
+.pl-day-records small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin: 3px 0 0; color: var(--pl-color-text-secondary); font-size: 12px; }
 .pl-day-records strong { white-space: nowrap; font-variant-numeric: tabular-nums; }
 .pl-day-records .income strong { color: var(--pl-day-income); }
 .pl-day-records .expense strong { color: var(--pl-day-expense); }

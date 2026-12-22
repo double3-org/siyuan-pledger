@@ -126,7 +126,8 @@
                   </fieldset>
                 </template>
                 <div class="pl-ai-fields pl-ai-field-row"><label class="pl-ai-note">备注
-                  <input v-model="draft.remark" :readonly="selected.imported" />
+                  <textarea rows="3" class="pl-remark" :value="draft.remark"
+                    @input="draft.remark = singleLineRemark(($event.target as HTMLTextAreaElement).value)" :readonly="selected.imported" />
                 </label></div>
               </template>
 
@@ -192,6 +193,7 @@
 </template>
 
 <script setup lang="ts">
+import { singleLineRemark } from "@/utils/pl-utils";
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch, useId } from "vue";
 import {
   checkAiAssetDate, importAiRecords, parseAiImportDocument, validateAiImport,
@@ -238,6 +240,7 @@ const detail = ref(false);
 const operation = ref<"save" | "import" | "clear">();
 const assetChecks = reactive(new Map<string, "checking" | "available" | "exists" | "error">());
 const importErrors = reactive(new Map<string, string>());
+const requests = new AbortController();
 let loadVersion = 0;
 let lastRecordButton: HTMLButtonElement | undefined;
 
@@ -468,7 +471,7 @@ async function load() {
   assetChecks.clear();
   importErrors.clear();
   try {
-    const source = await loadFeishuDocument(setting);
+    const source = await loadFeishuDocument(setting, requests.signal);
     if (version !== loadVersion) return;
     const result = parseAiImportDocument(source, props.history);
     await props.history.cleanup?.(source.sourceKey, result.invalidCount ? undefined : result.items.map(item => item.id))
@@ -536,7 +539,7 @@ async function clear() {
   operation.value = "clear";
   feedback.value = { text: "正在清空飞书文档…" };
   try {
-    await clearFeishuDocument(setting, snapshot.value);
+    await clearFeishuDocument(setting, snapshot.value, requests.signal);
     const sourceKey = snapshot.value.sourceKey;
     snapshot.value = undefined;
     invalidCount.value = 0;
@@ -584,6 +587,7 @@ onMounted(() => {
   void load();
 });
 onBeforeUnmount(() => {
+  requests.abort();
   loadVersion += 1;
   viewport?.removeEventListener("resize", fitViewport);
   viewport?.removeEventListener("scroll", fitViewport);

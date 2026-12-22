@@ -55,7 +55,8 @@
         <input type="date" v-model="selectedDate" required />
       </label>
       <label class="pl-bookkeeping-field">备注
-        <input type="text" v-model="remark" placeholder="选填" />
+        <textarea rows="3" class="pl-remark" :value="remark"
+          @input="remark = singleLineRemark(($event.target as HTMLTextAreaElement).value)" placeholder="选填" />
       </label>
       <p v-if="sheet && error" class="pl-mobile-sheet-error" role="alert">{{ error }}</p>
     </div>
@@ -82,6 +83,7 @@
 </template>
 
 <script setup lang="ts">
+import { singleLineRemark } from "@/utils/pl-utils";
 import currency from "currency.js";
 import { computed, onMounted, ref, useId } from 'vue';
 import { showMessage } from 'siyuan';

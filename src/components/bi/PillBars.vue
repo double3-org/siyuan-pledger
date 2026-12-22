@@ -82,8 +82,8 @@ watchPostEffect(() => {
 .is-compact { scroll-snap-type: x proximity; }
 .is-compact .pl-pill-point { scroll-snap-align: end; }
 .pl-pill-track { height: var(--pl-pill-height, 130px); position: relative; display: flex; justify-content: center; }
-.pl-pill-bar { width: var(--pl-pill-width, 42px); max-width: 100%; position: absolute; border-radius: 999px; background: repeating-linear-gradient(135deg, transparent 0 9px, #ffffff78 9px 11px), var(--pl-pc-bar); }
-.is-last .pl-pill-bar { background-color: #f28b68; }
+.pl-pill-bar { width: var(--pl-pill-width, 42px); max-width: 100%; position: absolute; border-radius: 999px; background: repeating-linear-gradient(135deg, transparent 0 9px, #ffffff78 9px 11px), color-mix(in srgb, var(--pledger-tone, var(--pl-pc-bar)) 30%, var(--pl-pc-bar)); }
+.is-last .pl-pill-bar { background-color: var(--pledger-tone, #f28b68); }
 .pl-pill-value { position: absolute; bottom: calc(100% + 5px); left: 50%; transform: translateX(-50%); color: var(--pl-pc-muted); font-size: var(--pl-pill-font, 12px); line-height: 16px; white-space: nowrap; }
 .is-compact .pl-pill-value { max-width: 44px; overflow: hidden; text-overflow: ellipsis; }
 .is-last .pl-pill-value { color: var(--pl-pc-accent-ink); font-weight: 700; }
@@ -96,9 +96,9 @@ watchPostEffect(() => {
 .is-mobile .pl-pill-bar {
   width: min(23px, 80%);
   min-height: 3px;
-  background: repeating-linear-gradient(135deg, var(--mobile-bar, #d6dadd) 0 6px, var(--mobile-bar-stripe, #ebedef) 6px 8px);
+  background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--pledger-tone, var(--mobile-bar)) 30%, var(--mobile-bar)) 0 6px, var(--mobile-bar-stripe, #ebedef) 6px 8px);
 }
-.is-mobile .is-last .pl-pill-bar { background: repeating-linear-gradient(135deg, #f88e6d 0 6px, #ffb29b 6px 8px); }
+.is-mobile .is-last .pl-pill-bar { background: repeating-linear-gradient(135deg, var(--pledger-tone, #f88e6d) 0 6px, var(--pledger-edge, #ffb29b) 6px 8px); }
 .is-mobile .pl-pill-value { bottom: calc(100% + 3px); color: var(--ink, #1d2026); font-size: 11px; font-weight: 700; }
 .is-mobile .is-last .pl-pill-value { color: var(--accent-text, #9b3c22); }
 .is-mobile .pl-pill-date { color: var(--muted, #626a78); min-height: 0; }

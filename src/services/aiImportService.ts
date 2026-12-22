@@ -1,6 +1,6 @@
 import currency from "currency.js";
 import { getAiImportedPledge } from "@/api/siyuanApi";
-import { getRequiredSettingMessage } from "@/utils/pl-utils";
+import { getRequiredSettingMessage, singleLineRemark } from "@/utils/pl-utils";
 import { hasAssetLedgerOnDate, saveAssetLedger, type AssetWriteResult } from "./assetLedgerService";
 import { saveBookkeepingRecord, type StoredBookkeepingRecord } from "./bookkeepingService";
 import type { FeishuDocumentSnapshot } from "./feishuDocumentService";
@@ -112,7 +112,10 @@ export function parseAiImportDocument(snapshot: FeishuDocumentSnapshot, history:
         occurrences.set(signature, occurrence);
         const id = `${snapshot.sourceKey}/${block.id}/${signature}/${occurrence}`;
         const previous = history.get(id);
-        items.push({ id, data: previous ?? history.getDraft(id) ?? data, imported: previous !== undefined });
+        // 保留原始内容生成的来源标识，避免旧记录被重复导入。
+        const record = previous ?? history.getDraft(id) ?? data;
+        const normalized = record.kind === "bill" ? { ...record, remark: singleLineRemark(record.remark) } : record;
+        items.push({ id, data: normalized, imported: previous !== undefined });
       });
     });
   }

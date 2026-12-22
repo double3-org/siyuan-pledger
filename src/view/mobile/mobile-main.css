@@ -6,13 +6,13 @@
   --track: #eef2f7;
   --ink: #1d2026;
   --muted: #626a78;
-  --accent: #ee744d;
-  --warm: #fff0e9;
-  --accent-text: #9b3c22;
+  --accent: var(--pledger-tone, #ee744d);
+  --warm: var(--pledger-tint, #fff0e9);
+  --accent-text: var(--pledger-ink, #9b3c22);
   --income: #19734f;
   --expense: #ad3341;
-  --primary-bg: #1d2026;
-  --primary-fg: #fff;
+  --primary-bg: var(--pledger-tone, #1d2026);
+  --primary-fg: var(--pledger-on-tone, #fff);
   --mark-bg: #f0f1f3;
   --mark-text: #4e5865;
   --field-border: #d9dbe0;
@@ -40,12 +40,12 @@
   --track: #373c44;
   --ink: var(--pl-color-text, #f0f1f3);
   --muted: var(--pl-color-text-secondary, #b3bac4);
-  --warm: #43312b;
-  --accent-text: #ffae91;
+  --warm: var(--pledger-tint, #43312b);
+  --accent-text: var(--pledger-ink, #ffae91);
   --income: #77d2a9;
   --expense: #ff9aa4;
-  --primary-bg: #eeeeef;
-  --primary-fg: #1d2026;
+  --primary-bg: var(--pledger-tone, #eeeeef);
+  --primary-fg: var(--pledger-on-tone, #1d2026);
   --mark-bg: #303237;
   --mark-text: var(--muted);
   --field-border: var(--line);
@@ -217,14 +217,13 @@ strong, .num { font-variant-numeric: tabular-nums; }
   width: 34px;
   height: 34px;
   border-radius: 9px;
-  background: var(--mark-bg);
-  color: var(--mark-text);
+  background: var(--pledger-tint, var(--mark-bg));
+  color: var(--pledger-ink, var(--mark-text));
   font-size: 12px;
 }
 .entry .mark :deep(svg) { width: 16px; height: 16px; fill: currentColor; }
 .entry .info { display: grid; flex: 1; min-width: 0; gap: 2px; }
-.entry .info > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.entry .info small { overflow-wrap: anywhere; }
+.entry .info > :is(span, small) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .entry strong { flex: none; white-space: nowrap; }
 .income { color: var(--income); }
 .expense, .danger { color: var(--expense); }
@@ -249,7 +248,7 @@ strong, .num { font-variant-numeric: tabular-nums; }
   line-height: 18px;
   white-space: nowrap;
 }
-.card-badge, .seg .pill[aria-pressed="true"] { background: var(--accent); color: #fff; }
+.card-badge, .seg .pill[aria-pressed="true"] { background: var(--accent); color: var(--pledger-on-tone, #fff); }
 .seg .pill[aria-pressed="true"] { font-weight: 650; }
 /* 缩小可见按钮，同时保留至少 44px 的纵向触控范围。 */
 .pl-mobile-toolbar button, .seg .pill { position: relative; }
@@ -287,7 +286,7 @@ strong, .num { font-variant-numeric: tabular-nums; }
   color: var(--muted);
   font-size: 13px;
 }
-.tabbar button[aria-current="page"] { background-color: var(--white); color: var(--ink); font-weight: 700; }
+.tabbar button[aria-current="page"] { background-color: var(--white); color: var(--pledger-ink, var(--ink)); font-weight: 700; }
 .tabbar-with-ai { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; }
 .tabbar .tabbar-ai { display: inline-flex; align-items: center; justify-content: center; gap: 4px; min-width: 52px; background-color: var(--primary-bg); color: var(--primary-fg); font-weight: 700; white-space: nowrap; cursor: pointer; }
 

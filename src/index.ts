@@ -20,6 +20,7 @@ import { defaultIconSymbols } from "./config/defaultIcons";
 import type { AiImportData, AiImportHistory } from "./services/aiImportService";
 import { parseFeishuDocumentUrl } from "./services/feishuDocumentService";
 import { getSettingValidationMessage, sanitizeSvgSymbol } from "./utils/pl-utils";
+import { installAccent } from "./utils/theme-utils";
 import "./index.css";
 
 const settingConfFile = "setting.json"; // 插件的数据，会被保存在 data/storage/petal/<name>/​ 下
@@ -35,6 +36,9 @@ const defaultSettingConfData: SettingConfig = {
   bookkeepingMonthlyBudget: "3000",
   bookkeepingConfig: "",
   iconConfig: "[]",
+  cloudImportEnabled: true,
+  accentMode: "default",
+  accentColor: "#ee744d",
   feishuDocumentUrl: "",
   feishuAppId: "",
   feishuAppSecret: "",
@@ -44,6 +48,7 @@ const settingConfData = reactive<SettingConfig>({ ...defaultSettingConfData });
 export default class PersonalLedgerPlug extends Plugin {
   private isMobile = getFrontend().endsWith("mobile");
   private mobileDockView: ReturnType<typeof createApp> | null = null;
+  private stopAccent?: () => void;
   private readonly importedRecords = new Map<string, AiImportData | null>();
   private readonly importDrafts = new Map<string, ImportDraft>();
   private readonly lastCleanup = new Map<string, string>();
@@ -223,11 +228,6 @@ export default class PersonalLedgerPlug extends Plugin {
 
   // 加载设置面板
   openSetting(initialSection: SettingSection = "asset"): void {
-    if (this.isMobile && initialSection !== "aiImport") {
-      showMessage("请使用桌面端进行配置", 3000, "info");
-      return;
-    }
-
     const settingPanelId = `pledger-setting-panel-${Date.now()}-${Math.random().toString(36).slice(2)}`;
     let settingView: ReturnType<typeof createApp> | null = null;
     const dialog = new Dialog({
@@ -306,6 +306,7 @@ export default class PersonalLedgerPlug extends Plugin {
     } else {
       const id = "pLedgerPluginTab";
       const plugin = this;
+      const views = new WeakMap<Element, ReturnType<typeof createApp>>();
       this.addTab({
         type: id,
         init() {
@@ -323,6 +324,11 @@ export default class PersonalLedgerPlug extends Plugin {
             },
           });
           mainView.mount(this.element);
+          views.set(this.element, mainView);
+        },
+        destroy() {
+          views.get(this.element)?.unmount();
+          views.delete(this.element);
         },
       });
       // 桌面端新标签页打开
@@ -344,6 +350,7 @@ export default class PersonalLedgerPlug extends Plugin {
 
     // 设置和导入记录先加载，再挂载可能立即创建的移动端账本。
     Object.assign(settingConfData, normalizeSettingConf(await this.loadData(settingConfFile)));
+    this.stopAccent = installAccent(settingConfData);
     const importHistory = await this.loadData(aiImportHistoryFile) as {
       imported?: Record<string, AiImportData | null>;
       drafts?: Record<string, AiImportData | ImportDraft>;
@@ -381,6 +388,7 @@ export default class PersonalLedgerPlug extends Plugin {
   }
 
   async onunload() {
+    this.stopAccent?.();
     this.unmountMobileDockView();
   }
 
@@ -396,6 +404,9 @@ function normalizeSettingConf(data: Partial<SettingConfig> | undefined): Setting
     ...(data || {}),
     bookkeepingMonthlyBudget: data?.bookkeepingMonthlyBudget || "3000",
     iconConfig: data?.iconConfig || "[]",
+    cloudImportEnabled: data?.cloudImportEnabled !== false,
+    accentMode: data?.accentMode === "custom" || data?.accentMode === "siyuan" ? data.accentMode : "default",
+    accentColor: data?.accentColor && /^#[\da-f]{6}$/i.test(data.accentColor) ? data.accentColor : defaultSettingConfData.accentColor,
     feishuDocumentUrl: typeof data?.feishuDocumentUrl === "string" ? data.feishuDocumentUrl.trim() : "",
     feishuAppId: typeof data?.feishuAppId === "string" ? data.feishuAppId.trim() : "",
     feishuAppSecret: typeof data?.feishuAppSecret === "string" ? data.feishuAppSecret.trim() : "",
@@ -403,6 +414,7 @@ function normalizeSettingConf(data: Partial<SettingConfig> | undefined): Setting
 }
 
 function getFeishuSettingValidationMessage(setting: SettingConfig): string {
+  if (!setting.cloudImportEnabled) return "";
   const { feishuDocumentUrl, feishuAppId, feishuAppSecret } = setting;
   if (!feishuDocumentUrl && !feishuAppId && !feishuAppSecret) return "";
   if (!feishuDocumentUrl || !feishuAppId || !feishuAppSecret) {

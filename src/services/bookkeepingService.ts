@@ -12,7 +12,7 @@ import {
   setBlockAttrs,
   updateBlockContent,
 } from "../api/siyuanApi";
-import { escapeMarkdownTableCell } from "../utils/pl-utils";
+import { singleLineRemark, escapeMarkdownTableCell } from "../utils/pl-utils";
 
 export type StoredBookkeepingRecord = BookkeepingRecord & {
   blockId?: string;
@@ -43,7 +43,7 @@ function createStoredBookkeepingRecord(
     parentName: record.parentName,
     childName: record.childName,
     amount: Number(record.amount),
-    remark: record.remark || "",
+    remark: singleLineRemark(record.remark || ""),
     month: record.date.slice(0, 7),
     storageMode: setting.bookkeepingStorageMode,
     storageRootId: setting.bookkeepingDocumentId,
@@ -317,7 +317,7 @@ function recordToMarkdown(record: BookkeepingRecord): string {
     record.childName,
     record.type === "expense" ? "支出" : "收入",
     record.amount.toFixed(2),
-    record.remark || "",
+    singleLineRemark(record.remark || ""),
   ].map(escapeMarkdownTableCell).join("|");
 }
 
