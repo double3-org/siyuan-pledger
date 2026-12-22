@@ -487,3 +487,7 @@ export {
   splitMarkdownTableRow,
   sanitizeSvgSymbol,
 };
+
+export function singleLineRemark(value: unknown): string {
+  return String(value ?? "").replace(/\r\n?|\n/g, " ");
+}

@@ -1,7 +1,7 @@
 export {};
 
 declare global {
-  type SettingSection = "asset" | "bookkeeping" | "aiImport";
+  type SettingSection = "asset" | "bookkeeping" | "aiImport" | "appearance";
 
   interface SettingConfig {
     documentId: string; // 账本所在文档 ID
@@ -12,6 +12,9 @@ declare global {
     bookkeepingMonthlyBudget: string; // 记账每月预算
     bookkeepingConfig: string; // 记账配置内容
     iconConfig: string; // 图标配置内容
+    cloudImportEnabled: boolean;
+    accentMode: "default" | "siyuan" | "custom";
+    accentColor: string;
     feishuDocumentUrl?: string; // 云导入的飞书云文档链接
     feishuAppId?: string;
     feishuAppSecret?: string;

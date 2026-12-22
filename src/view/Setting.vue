@@ -11,7 +11,32 @@
         <button type="button" :aria-current="activeSettingSection === 'aiImport' ? 'page' : undefined" @click="activeSettingSection = 'aiImport'">
           云导入
         </button>
+        <button type="button" :aria-current="activeSettingSection === 'appearance' ? 'page' : undefined" @click="activeSettingSection = 'appearance'">
+          外观
+        </button>
       </nav>
+
+      <div v-if="activeSettingSection === 'appearance'" class="pl-setting-panel">
+        <div class="pl-setting-row">
+          <strong>主色来源</strong>
+          <div class="pl-setting-options" role="group" aria-label="主色来源">
+            <label v-for="(label, mode) in modes" :key="mode">
+              <input type="radio" v-model="localSetting.accentMode" :value="mode" :name="storageGroupName + '-accent'">
+              <span>{{ label }}</span>
+            </label>
+          </div>
+        </div>
+        <div class="pl-setting-row">
+          <label>主色<p>实时预览，取消可恢复原配色</p></label>
+          <div class="pl-colors">
+            <input type="color" aria-label="主色" :disabled="!custom" :value="activeColor"
+              @input="hex = ($event.target as HTMLInputElement).value">
+            <input type="text" aria-label="HEX" class="pl-form-input" :disabled="!custom" :value="custom ? hex : activeColor"
+              :aria-invalid="custom && !validHex" @input="hex = ($event.target as HTMLInputElement).value">
+            <i></i><i></i><i></i>
+          </div>
+        </div>
+      </div>
 
       <div v-if="activeSettingSection === 'asset'" class="pl-setting-panel">
         <div class="pl-setting-row">
@@ -101,6 +126,10 @@
       </div>
 
       <div v-if="activeSettingSection === 'aiImport'" class="pl-setting-panel">
+        <div class="pl-setting-row pl-cloud-row">
+          <label :for="storageGroupName + '-cloud'">云导入<p>开启后，打开插件时检查一次可导入记录</p></label>
+          <input :id="storageGroupName + '-cloud'" class="pl-cloud-toggle" type="checkbox" role="switch" v-model="localSetting.cloudImportEnabled">
+        </div>
         <div class="pl-setting-row">
           <label :for="`${storageGroupName}-feishu-document`">
             飞书云文档链接
@@ -128,7 +157,7 @@
         <div class="pl-setting-row">
           <div>
             <strong>siyuan-pledger-helper</strong>
-            <p>复制 Skill 安装说明和当前表单配置。已填写的 App ID 和 App Secret 也会复制。</p>
+            <p>复制 Skill 安装说明和当前表单配置<br />已填写的 App ID 和 App Secret 也会复制</p>
           </div>
           <div>
             <button class="pl-button" type="button" @click="copyHelperSetup">复制 Skill 配置</button>
@@ -160,7 +189,8 @@
 
 <script setup lang="ts">
 import { showMessage } from 'siyuan';
-import { ref, useId } from 'vue';
+import { accentPreview, activeColor } from '@/utils/theme-utils';
+import { computed, onBeforeUnmount, ref, useId, watchEffect } from 'vue';
 
 const props = defineProps<{
   // 关闭设置面板
@@ -182,6 +212,17 @@ const localSetting = ref<SettingConfig>({
   iconConfig: "[]",
   ...props.settingConfData
 });
+const modes = { default: '插件默认', siyuan: '跟随思源', custom: '自定义' };
+const custom = computed(() => localSetting.value.accentMode === 'custom');
+const hex = ref(localSetting.value.accentColor);
+const validHex = computed(() => /^#[\da-f]{6}$/i.test(hex.value));
+watchEffect(() => {
+  if (validHex.value) localSetting.value.accentColor = hex.value;
+  const { accentMode, accentColor } = localSetting.value;
+  accentPreview.value = { accentMode, accentColor };
+});
+onBeforeUnmount(() => { accentPreview.value = undefined; });
+
 const activeSettingSection = ref<SettingSection>(props.initialSection ?? "asset");
 const storageGroupName = useId();
 const saving = ref(false);
@@ -224,6 +265,11 @@ async function cleanImportData() {
 // 保存设置数据
 const saveSettingData = async () => {
   if (saving.value) return;
+  if (custom.value && !validHex.value) {
+    activeSettingSection.value = 'appearance';
+    showMessage('请输入六位 HEX 色值，例如 #ee744d', 3000, 'error');
+    return;
+  }
   saving.value = true;
   try {
     await props.saveSetting(localSetting.value);
@@ -234,6 +280,11 @@ const saveSettingData = async () => {
 </script>
 
 <style scoped lang="css">
+/* 让设置面板背景沿思源弹窗的主题圆角裁切。 */
+:global(.b3-dialog__container:has(.pl-setting-main)) {
+  overflow: hidden;
+}
+
 .pl-setting-main {
   --setting-bg: #f7f7f8;
   --setting-panel: #fff;
@@ -242,11 +293,11 @@ const saveSettingData = async () => {
   --setting-ink: #1d2026;
   --setting-muted: #626a78;
   --setting-border: #e1e2e5;
-  --setting-tint: #fff0e9;
-  --setting-accent: #9b3c22;
-  --setting-primary-bg: #1d2026;
-  --setting-primary-hover: #343a44;
-  --setting-primary-ink: #fff;
+  --setting-tint: var(--pledger-tint, #fff0e9);
+  --setting-accent: var(--pledger-ink, #9b3c22);
+  --setting-primary-bg: var(--pledger-tone, #1d2026);
+  --setting-primary-hover: var(--pledger-tone, #343a44);
+  --setting-primary-ink: var(--pledger-on-tone, #fff);
   box-sizing: border-box;
   display: grid;
   grid-template-rows: minmax(0, 1fr) auto;
@@ -266,11 +317,11 @@ const saveSettingData = async () => {
   --setting-ink: #f0f1f3;
   --setting-muted: #b3bac4;
   --setting-border: #3d4148;
-  --setting-tint: #43312b;
-  --setting-accent: #ffae91;
-  --setting-primary-bg: #eeeeef;
-  --setting-primary-hover: #d7dae0;
-  --setting-primary-ink: #1d2026;
+  --setting-tint: var(--pledger-tint, #43312b);
+  --setting-accent: var(--pledger-ink, #ffae91);
+  --setting-primary-bg: var(--pledger-tone, #eeeeef);
+  --setting-primary-hover: var(--pledger-tone, #d7dae0);
+  --setting-primary-ink: var(--pledger-on-tone, #1d2026);
 }
 
 .pl-setting-body {
@@ -282,9 +333,9 @@ const saveSettingData = async () => {
 
 .pl-setting-sidebar {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 4px;
-  width: min(100%, 320px);
+  width: min(100%, 400px);
   box-sizing: border-box;
   padding: 4px;
   border-radius: 10px;
@@ -401,6 +452,27 @@ const saveSettingData = async () => {
   outline-offset: 2px;
 }
 
+.pl-colors { display: flex; gap: 8px; align-items: center; }
+.pl-colors input[type="color"] { width: 42px; height: 34px; padding: 0; border: none; }
+.pl-colors .pl-form-input { max-width: 110px; }
+.pl-colors i { width: 20px; height: 20px; border-radius: 50%; background: var(--setting-tint); }
+.pl-colors i + i { background: var(--pledger-tone, #ee744d); }
+.pl-colors i:last-child { background: var(--setting-accent); }
+.pl-setting-row.pl-cloud-row { grid-template-columns: 1fr auto; }
+.pl-cloud-toggle {
+  box-sizing: border-box;
+  border: 0;
+  appearance: none;
+  width: 40px;
+  padding: 3px;
+  border-radius: 20px;
+  background: var(--setting-muted);
+  cursor: pointer;
+}
+.pl-cloud-toggle::before { content: ""; display: block; width: 18px; height: 18px; border-radius: 50%; background: white; }
+.pl-cloud-toggle:checked { background: var(--pledger-tone, #ee744d); }
+.pl-cloud-toggle:checked::before { transform: translateX(16px); }
+
 .pl-setting-footer {
   display: flex;
   justify-content: flex-end;
@@ -425,6 +497,7 @@ const saveSettingData = async () => {
 }
 
 .pl-setting-main .pl-setting-primary-button:hover {
+  filter: saturate(1.25);
   background-color: var(--setting-primary-hover);
   border-color: var(--setting-primary-hover);
 }

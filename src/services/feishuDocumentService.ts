@@ -120,9 +120,12 @@ async function getDocumentRevision(documentApi: string, token: string): Promise<
   return revision;
 }
 
-export async function loadFeishuDocument(setting: SettingConfig): Promise<FeishuDocumentSnapshot> {
+export async function loadFeishuDocument(setting: SettingConfig, signal?: AbortSignal): Promise<FeishuDocumentSnapshot> {
+  signal?.throwIfAborted();
+  if (setting.cloudImportEnabled === false) throw new Error("云导入已关闭");
   const { apiOrigin, documentId } = parseFeishuDocumentUrl(setting.feishuDocumentUrl ?? "");
   const token = await getTenantAccessToken(setting, apiOrigin);
+  signal?.throwIfAborted();
   const documentApi = `${apiOrigin}/open-apis/docx/v1/documents/${documentId}`;
   const revisionId = await getDocumentRevision(documentApi, token);
   const blocks: FeishuBlock[] = [];
@@ -131,9 +134,11 @@ export async function loadFeishuDocument(setting: SettingConfig): Promise<Feishu
 
   // 每一页读取同一文档版本，导入列表与清空时确认的文档内容一致。
   do {
+    signal?.throwIfAborted();
     const query = new URLSearchParams({ page_size: "500", document_revision_id: String(revisionId) });
     if (pageToken) query.set("page_token", pageToken);
     const response = await requestFeishu<FeishuBlockPage>(`${documentApi}/blocks?${query}`, "GET", "读取飞书文档内容", token);
+    signal?.throwIfAborted();
     const page = response.data;
     if (!Array.isArray(page?.items)) throw new Error("飞书返回的文档块格式无效。");
     blocks.push(...page.items);
@@ -156,7 +161,9 @@ export async function loadFeishuDocument(setting: SettingConfig): Promise<Feishu
   return { documentId, sourceKey: `${apiOrigin}/${documentId}`, revisionId, childCount, children };
 }
 
-export async function clearFeishuDocument(setting: SettingConfig, snapshot: FeishuDocumentSnapshot): Promise<void> {
+export async function clearFeishuDocument(setting: SettingConfig, snapshot: FeishuDocumentSnapshot, signal?: AbortSignal): Promise<void> {
+  signal?.throwIfAborted();
+  if (setting.cloudImportEnabled === false) throw new Error("云导入已关闭");
   const { apiOrigin, documentId } = parseFeishuDocumentUrl(setting.feishuDocumentUrl ?? "");
   if (snapshot.sourceKey !== `${apiOrigin}/${documentId}`) {
     throw new Error("飞书文档配置已变化，请刷新后重试。");
@@ -164,13 +171,16 @@ export async function clearFeishuDocument(setting: SettingConfig, snapshot: Feis
   if (!snapshot.childCount) return;
 
   const token = await getTenantAccessToken(setting, apiOrigin);
+  signal?.throwIfAborted();
   const documentApi = `${apiOrigin}/open-apis/docx/v1/documents/${documentId}`;
   if (await getDocumentRevision(documentApi, token) !== snapshot.revisionId) {
     throw new Error("飞书文档内容已变化，请刷新后重新确认清空。");
   }
 
+  signal?.throwIfAborted();
   await requestFeishu(
     `${documentApi}/blocks/${documentId}/children/batch_delete?document_revision_id=${snapshot.revisionId}`,
     "DELETE", "清空飞书文档", token, { start_index: 0, end_index: snapshot.childCount },
   );
+  signal?.throwIfAborted();
 }

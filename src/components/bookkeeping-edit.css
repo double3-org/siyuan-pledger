@@ -82,7 +82,7 @@
   gap: 5px;
 }
 
-.pl-bookkeeping-field input,
+.pl-bookkeeping-field :is(input, textarea),
 .pl-bookkeeping-amount {
   box-sizing: border-box;
   width: 100%;
@@ -102,7 +102,7 @@
   font-variant-numeric: tabular-nums;
 }
 
-.pl-bookkeeping-field input::placeholder,
+.pl-bookkeeping-field :is(input, textarea)::placeholder,
 .pl-bookkeeping-amount::placeholder {
   color: var(--pl-color-text-secondary, #626a78);
   opacity: 1;
@@ -209,7 +209,7 @@
     padding: 8px 16px 16px;
   }
 
-  .pl-bookkeeping-field input {
+  .pl-bookkeeping-field :is(input, textarea) {
     font-size: 16px;
   }
 }
@@ -246,7 +246,7 @@
 .is-sheet .pl-bookkeeping-field,
 .is-sheet .pl-bookkeeping-amount-field { gap: 4px; }
 
-.is-sheet .pl-bookkeeping-field input,
+.is-sheet .pl-bookkeeping-field :is(input, textarea),
 .is-sheet .pl-bookkeeping-amount {
   min-height: 44px;
   padding: 7px 9px;

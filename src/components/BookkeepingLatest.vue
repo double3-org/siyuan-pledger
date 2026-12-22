@@ -335,7 +335,7 @@ function getCategoryIcon(parentName: string): string {
 
 .pl-bookkeeping-section > span {
   padding: 2px 10px;
-  color: white;
+  color: var(--pledger-on-tone, white);
   background: var(--pl-pc-accent);
   border-radius: 999px;
   font-size: 12px;
@@ -389,7 +389,8 @@ function getCategoryIcon(parentName: string): string {
   height: 38px;
   display: grid;
   place-items: center;
-  background: color-mix(in srgb, #edf1f7 86%, var(--pl-pc-soft));
+  color: var(--pledger-ink, inherit);
+  background: var(--pledger-tint, color-mix(in srgb, #edf1f7 86%, var(--pl-pc-soft)));
   border-radius: 11px;
 }
 

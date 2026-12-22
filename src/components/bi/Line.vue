@@ -61,7 +61,7 @@ function renderChart() {
 
   const themeColors = getPluginThemeColors();
   const option = {
-    color: ['#4f7df3'],
+    color: [themeColors.series],
     xAxis: {
       type: 'time',
       axisLine: { lineStyle: { color: themeColors.border } },

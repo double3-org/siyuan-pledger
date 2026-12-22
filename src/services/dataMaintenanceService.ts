@@ -10,7 +10,7 @@ import {
   saveBookkeepingRecord,
   type StoredBookkeepingRecord,
 } from "./bookkeepingService";
-import { escapeMarkdownTableCell, splitMarkdownTableRow } from "../utils/pl-utils";
+import { singleLineRemark, escapeMarkdownTableCell, splitMarkdownTableRow } from "../utils/pl-utils";
 
 export type PledgeDataStatus =
   | "managed"
@@ -505,7 +505,7 @@ export function serializePledgeExport(scan: PledgeScanResult, scope: "managed" |
       "金额（必填）": business.amount,
       "日期（必填，YYYY-MM-DD）": business.date,
       "时间（选填，HH:mm）": business.displayTime,
-      "备注（选填）": business.remark,
+      "备注（选填）": singleLineRemark(business.remark),
       "月份": business.month,
       "存放方式": business.storageMode,
       "存放根位置": business.storageRootId,
@@ -555,7 +555,7 @@ export function preparePledgeImport(
     const amountText = row["金额（必填）"].trim();
     const dateText = row["日期（必填，YYYY-MM-DD）"].trim();
     const timeText = row["时间（选填，HH:mm）"].trim();
-    const remark = row["备注（选填）"].trim();
+    const remark = singleLineRemark(row["备注（选填）"]).trim();
     const sourceSummary = [
       `${dateText}${timeText ? ` ${timeText}` : ""}`,
       typeText,

@@ -9,13 +9,13 @@
   --pl-pc-line: #e1e2e5;
   --pl-pc-track: #eef2f7;
   --pl-pc-bar: #d9dde0;
-  --pl-pc-accent: #ee744d;
-  --pl-pc-accent-ink: #9b3c22;
-  --pl-pc-tint: #fff0e9;
+  --pl-pc-accent: var(--pledger-tone, #ee744d);
+  --pl-pc-accent-ink: var(--pledger-ink, #9b3c22);
+  --pl-pc-tint: var(--pledger-tint, #fff0e9);
   --pl-pc-income: #19734f;
   --pl-pc-expense: #b83f4a;
-  --pl-pc-primary-bg: #1d2026;
-  --pl-pc-primary-text: #fff;
+  --pl-pc-primary-bg: var(--pledger-tone, #1d2026);
+  --pl-pc-primary-text: var(--pledger-on-tone, #fff);
   display: grid;
   grid-template-columns: 330px minmax(0, 1fr);
   max-width: 1360px;
@@ -38,12 +38,12 @@
   --pl-pc-line: #3d4148;
   --pl-pc-track: #373c44;
   --pl-pc-bar: #5a6069;
-  --pl-pc-accent-ink: #ffae91;
-  --pl-pc-tint: #43312b;
+  --pl-pc-accent-ink: var(--pledger-ink, #ffae91);
+  --pl-pc-tint: var(--pledger-tint, #43312b);
   --pl-pc-income: #77d2a9;
   --pl-pc-expense: #ff9aa4;
-  --pl-pc-primary-bg: #eeeeef;
-  --pl-pc-primary-text: #1d2026;
+  --pl-pc-primary-bg: var(--pledger-tone, #eeeeef);
+  --pl-pc-primary-text: var(--pledger-on-tone, #1d2026);
 }
 
 .pl-pc-main, .pl-pc-main :deep(*) { box-sizing: border-box; }
@@ -52,7 +52,7 @@
 .pl-pc-navigation { display: flex; align-items: center; gap: 8px; margin: 12px 0 20px; }
 .pl-pc-tabs { flex: 1; min-width: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)) minmax(4.35em, 1fr); gap: 4px; padding: 4px; border-radius: 10px; background: var(--pl-pc-tab); }
 .pl-pc-tabs button { min-width: 0; padding: 7px 2px; border: 0; border-radius: 7px; background: transparent; color: var(--pl-pc-muted); font: inherit; white-space: nowrap; cursor: pointer; }
-.pl-pc-tabs button[aria-current="page"] { background: var(--pl-pc-panel); color: var(--pl-pc-ink); font-weight: 600; }
+.pl-pc-tabs button[aria-current="page"] { background: var(--pl-pc-panel); color: var(--pledger-ink, var(--pl-pc-ink)); font-weight: 600; }
 .pl-pc-ai { display: inline-flex; align-items: center; justify-content: center; gap: 4px; flex: none; min-width: 48px; min-height: 36px; padding: 0 6px; border: 0; border-radius: 8px; background: var(--pl-pc-primary-bg); color: var(--pl-pc-primary-text); font: inherit; font-weight: 600; white-space: nowrap; cursor: pointer; }
 .pl-pc-header { display: flex; justify-content: space-between; align-items: center; gap: 12px; min-height: 66px; margin-bottom: 8px; color: var(--pl-pc-muted); }
 .pl-pc-header > span { min-width: 0; }
@@ -66,7 +66,7 @@
 .pl-pc-card-title > span { color: var(--pl-pc-muted); font-size: 12px; font-weight: 500; }
 .pl-pc-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
 .pl-pc-stat-title { display: flex; align-items: center; gap: 8px; color: var(--pl-pc-muted); }
-.pl-pc-stat-icon { display: inline-grid; flex: none; place-items: center; width: 26px; height: 26px; border-radius: 8px; background: var(--pl-pc-tab); color: var(--pl-pc-muted); }
+.pl-pc-stat-icon { display: inline-grid; flex: none; place-items: center; width: 26px; height: 26px; border-radius: 8px; background: var(--pledger-tint, var(--pl-pc-tab)); color: var(--pledger-ink, var(--pl-pc-muted)); }
 .pl-pc-stat-icon svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
 .pl-pc-stat strong, .pl-pc-analysis strong { display: block; margin: 4px 0; font-size: 23px; line-height: 30px; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .pl-pc-stat strong span { color: var(--pl-pc-muted); }
@@ -80,7 +80,7 @@
 .pl-pc-period { display: flex; gap: 6px; }
 .pl-pc-period button, .pl-pc-card-title .pl-pc-pill { border: 0; border-radius: 999px; padding: 3px 10px; background: var(--pl-pc-tab); color: var(--pl-pc-muted); font-family: inherit; font-size: 13px; line-height: 20px; font-weight: 500; white-space: nowrap; }
 .pl-pc-period button { cursor: pointer; }
-.pl-pc-period button[aria-pressed="true"], .pl-pc-card-title .pl-pc-pill { background: var(--pl-pc-accent); color: #fff; }
+.pl-pc-period button[aria-pressed="true"], .pl-pc-card-title .pl-pc-pill { background: var(--pl-pc-accent); color: var(--pledger-on-tone, #fff); }
 .pl-pc-categories { display: grid; grid-template-columns: fit-content(40%) minmax(20px, 1fr) max-content; gap: 16px 9px; margin-top: 26px; }
 .pl-pc-categories > div { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; align-items: center; }
 .pl-pc-categories > div > span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

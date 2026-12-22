@@ -5,8 +5,13 @@
   --pl-color-text: var(--b3-theme-on-background, #333);
   --pl-color-text-secondary: var(--b3-theme-on-surface, #666);
   --pl-color-border: var(--b3-border-color, #e5e7eb);
-  --pl-color-primary: var(--b3-theme-primary, #2563eb);
-  --pl-color-primary-light: var(--b3-theme-primary-lightest, #eff6ff);
+  --pl-color-primary: var(--pledger-tone, #ee744d);
+  --pl-color-primary-light: var(--pledger-tint, #fff0e9);
+  --pl-editor-accent-text: var(--pledger-ink);
+  --pl-editor-accent-surface: var(--pledger-tint);
+  --pl-editor-accent-border: var(--pledger-edge);
+  --pl-editor-action: var(--pledger-tone);
+  --pl-editor-action-text: var(--pledger-on-tone);
   --pl-color-error: var(--b3-theme-error, #dc2626);
   --pl-color-success: #16a34a;
   --pl-color-empty: color-mix(in srgb, var(--pl-color-text-secondary) 55%, transparent);
@@ -68,7 +73,7 @@
 }
 
 .pl-pledger-root .pl-tabs > :is(label:has(:checked)) {
-  color: var(--b3-theme-on-primary, #fff);
+  color: var(--pledger-on-tone, #fff);
   background-color: var(--pl-color-primary);
 }
 
@@ -182,4 +187,33 @@
   + .pl-tab-content
   > div:nth-child(2) {
   display: block;
+}
+
+.pl-pledger-root textarea.pl-remark {
+  resize: none;
+  overflow-y: auto;
+  overflow-wrap: anywhere;
+  line-height: 1.5;
+  height: auto;
+  field-sizing: fixed;
+}
+
+.pl-cloud-unread { position: relative; overflow: visible; }
+.pl-cloud-unread::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  transform: translate(50%, -50%);
+  pointer-events: none;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--b3-theme-error, #e43f50);
+  box-shadow: 0 0 0 1px white;
+}
+
+.pl-pledger-root :is(button, input, textarea):focus-visible { outline-color: var(--pledger-ink, #ee744d); }
+.pl-pledger-root :is(.pl-pc-secondary, .pl-pc-tabs button, .tabbar button:not(.tabbar-ai), .pl-setting-sidebar button):hover {
+  background-color: var(--pledger-tint, var(--pl-color-surface));
 }

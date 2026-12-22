@@ -1,5 +1,5 @@
 import { fetchSyncPost, IWebSocketData, IFile } from "siyuan";
-import { tableMD2json } from "../utils/pl-utils";
+import { singleLineRemark, tableMD2json } from "../utils/pl-utils";
 
 /** 统一处理思源 API 的网络异常，避免单次请求失败打断整个保存流程。 */
 async function postSiyuanApi(
@@ -376,7 +376,7 @@ export async function getBookkeepingRecordsByPledge(
         parentName: data.parentName,
         childName: data.childName,
         amount: Number(data.amount) || 0,
-        remark: data.remark || "",
+        remark: singleLineRemark(data.remark || ""),
         ...(data.storageRootId ? { storageRootId: data.storageRootId } : {}),
         // 属性中的 ID 可能因移动或历史数据而失真，运行时始终使用数据库中的真实 ID。
         blockId: item.block_id,

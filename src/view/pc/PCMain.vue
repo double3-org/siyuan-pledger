@@ -6,8 +6,8 @@
           <button v-for="page in pages" :key="page.id" type="button"
             :aria-current="activePage === page.id ? 'page' : undefined" @click="activePage = page.id">{{ page.title }}</button>
         </nav>
-        <button v-if="aiImportHistory" type="button" class="pl-pc-ai" aria-label="云导入" title="云导入" aria-haspopup="dialog"
-          @click="showAiImport = true">
+        <button v-if="enabled" :class="{ 'pl-cloud-unread': unread }" type="button" class="pl-pc-ai" :aria-label="unread ? '云导入，有可导入记录' : '云导入'" title="云导入" aria-haspopup="dialog"
+          @click="openImport">
           <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
             stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
             <path d="M7 18h10a4 4 0 0 0 .8-7.92 6 6 0 0 0-11.6-1.16A4.5 4.5 0 0 0 7 18Z" />
@@ -155,6 +155,7 @@ import { computed, onMounted, ref, watch } from "vue";
 import { showMessage } from "siyuan";
 import { getCurrentDateTime } from "@/api/siyuanApi";
 import BookkeepingLatest from "@/components/BookkeepingLatest.vue";
+import { useCloudImport } from "../useCloudImport";
 import AiImportDialog from "@/components/AiImportDialog.vue";
 import DayBookkeepingDetails from "@/components/DayBookkeepingDetails.vue";
 import { alert } from "@/utils/dialog-utils";
@@ -172,7 +173,7 @@ const props = defineProps<{
   openSettings?: () => void;
   aiImportHistory?: AiImportHistory;
 }>();
-const showAiImport = ref(false);
+const { enabled, unread, showAiImport, openImport } = useCloudImport(props.settingConfData, props.aiImportHistory);
 const pages = [
   { id: "bookkeeping", title: "记账" },
   { id: "asset", title: "资产" },
